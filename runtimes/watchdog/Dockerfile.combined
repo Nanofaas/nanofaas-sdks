@@ -1,0 +1,57 @@
+# Combined image: Rust watchdog + Java warm-echo service
+#
+# Usage:
+#   docker build -f Dockerfile.combined -t nanofaas/java-warm-echo:watchdog ..
+
+# Stage 1: Build Rust watchdog
+FROM rust:1.83-alpine AS watchdog-builder
+
+RUN apk add --no-cache musl-dev
+
+WORKDIR /build
+COPY runtimes/watchdog/Cargo.toml runtimes/watchdog/Cargo.lock* ./
+COPY runtimes/watchdog/src ./src
+
+RUN cargo build --release
+
+# Stage 2: Build Java warm-echo service
+FROM eclipse-temurin:21-jdk-alpine AS java-builder
+
+WORKDIR /build
+COPY gradlew settings.gradle build.gradle gradle.properties ./
+COPY gradle ./gradle
+COPY platform/common ./platform/common
+COPY platform/control-plane ./platform/control-plane
+COPY sdks/java ./sdks/java
+COPY sdks/java-lite ./sdks/java-lite
+COPY clients/cli ./clients/cli
+COPY services/java/warm-echo ./services/java/warm-echo
+COPY functions ./functions
+
+RUN ./gradlew :services:java:warm-echo:bootJar --no-daemon
+
+# Stage 3: Final minimal image
+FROM eclipse-temurin:21-jre-alpine
+
+# Install minimal dependencies
+RUN apk add --no-cache tini
+
+WORKDIR /app
+
+# Copy watchdog binary
+COPY --from=watchdog-builder /build/target/release/nanofaas-watchdog /usr/local/bin/watchdog
+
+# Copy Java warm-echo service
+COPY --from=java-builder /build/services/java/warm-echo/build/libs/app.jar /app/app.jar
+
+# Environment defaults
+ENV WARM=true
+ENV EXECUTION_MODE=HTTP
+ENV RUNTIME_URL=http://127.0.0.1:8081/invoke
+ENV WATCHDOG_CMD="java -jar /app/app.jar"
+ENV TIMEOUT_MS=30000
+
+EXPOSE 8080
+
+# Use tini as init system, watchdog as main process
+ENTRYPOINT ["/sbin/tini", "--", "/usr/local/bin/watchdog"]
