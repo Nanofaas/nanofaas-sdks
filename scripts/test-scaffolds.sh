@@ -8,6 +8,8 @@ image=
 cleanup() {
     if [[ -n $container ]]; then docker rm -f "$container" >/dev/null; fi
     if [[ -n $image ]]; then docker image rm "$image" >/dev/null; fi
+    # Go stores downloaded modules in read-only directories.
+    if [[ -d $tmp/go-modules ]]; then chmod -R u+w "$tmp/go-modules"; fi
     rm -rf -- "$tmp"
 }
 trap cleanup EXIT

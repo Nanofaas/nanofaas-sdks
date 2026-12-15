@@ -31,6 +31,8 @@ js.configure { dependsOn npmCi }
 
 def checks = [
     verification('testCatalog', '.', ['python3', '-m', 'unittest', 'discover', '-s', 'tests']),
+    verification('testGenerator', '.', ['uv', 'run', '--locked', '--project', 'tools/fn-init',
+        'pytest', '-q', 'tools/fn-init/tests']),
     verification('testContracts', '.', ['uv', 'run', '--no-project', '--python', '3.12',
         '--with', 'pytest', '--with', 'jsonschema', 'python', '-m', 'pytest', '-q', 'runtime-contract']),
     verification('testPython', '.', ['uv', 'run', '--project', 'sdks/python', '--locked', '--extra', 'test',
