@@ -63,10 +63,12 @@ for sdk in "$@"; do
     image="$tag"
     container=$(docker run -d -p 127.0.0.1::8080 "$image")
     port=$(docker port "$container" 8080/tcp | head -1 | cut -d: -f2)
-    if ! python3 "$root/scripts/check-invocation.py" "$port" ../payloads/happy-path.json; then
-        docker logs "$container"
-        exit 1
-    fi
+    for payload in ../payloads/happy-path.json ../payloads/missing-input.json; do
+        if ! python3 "$root/scripts/check-invocation.py" "$port" "$payload"; then
+            docker logs "$container"
+            exit 1
+        fi
+    done
     docker rm -f "$container" >/dev/null
     container=
     docker image rm "$image" >/dev/null

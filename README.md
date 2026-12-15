@@ -14,3 +14,48 @@ Gradle composite consumers include this build and use group `io.github.nanofaas`
 with `sdk-java` or `sdk-java-lite`. The server can consume the small
 `invocation-api` alone. `handler-api` adds handler types and `logging-runtime`
 contains the logging implementation. See [migration notes](MIGRATION.md).
+
+## Generate a function
+
+Once a release exists, install the generator at its full Git commit. Git and
+uv must be on PATH. The tool packages its own templates and Gradle wrapper.
+
+```sh
+uv tool install "git+https://github.com/Nanofaas/nanofaas-sdks@${SDK_SHA}"
+fn-init greet --sdk python --out ./functions --yes
+fn-init greet --sdk rust --out ./functions --yes
+cd functions/greet/python
+./prepare.sh
+uv run --locked python -m pytest
+docker build -t nanofaas/python-greet:latest .
+```
+
+Without arguments, `fn-init` starts the wizard. `--lang` aliases `--sdk`.
+Use `--vscode` to include editor files when available. The parent defaults to
+the current directory. Each family owns its `function.yaml`, `tests/` and
+`payloads/`. Adding a runtime preserves existing files. An occupied runtime
+directory is an error. The implementation owns `deploy.yaml` and its build
+context. Run the printed commands from that directory before deploying.
+
+For bundled templates the generator resolves the catalog version's Git tag
+`vX.Y.Z` and records its commit in `sdkSource`. The Go submodule tag
+`sdks/go/vX.Y.Z` must resolve to the same commit. Set `NANOFAAS_SDK_GIT`
+to an explicit HTTPS or file URI to test a tagged mirror. Go also requires
+the canonical module to resolve to that mirror. A missing tag stops generation.
+
+Use `--sdk-root DIR` to select an existing catalog or a single SDK directory.
+A standalone `sdk.yaml` needs schemaVersion 1, id, runtime, version and a
+relative templates directory. A catalog supplies the version for its entries.
+Files ending in `.tmpl` are rendered without running commands. Templates
+using `{{SDK_GIT}}` or `{{SDK_REV}}` require a Git checkout at DIR. These
+produce a local file URI and pin HEAD. Commit SDK changes before generation.
+A fork must provide templates with its own native dependency coordinates.
+Inspect third-party files before running any generated build or script.
+
+## Verify the release candidate locally
+
+Run `bash scripts/test-scaffolds.sh` with Docker, jq and the toolchains above.
+It clones **HEAD** into a temporary local repository, creates both tags there,
+installs by SHA, builds each generated function and checks the success and
+validation responses on loopback. Pass specific SDK IDs to narrow the run.
+No remote release or control plane is required.

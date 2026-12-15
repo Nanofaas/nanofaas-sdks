@@ -14,6 +14,12 @@ import yaml
 
 SDKS = ("java", "java-lite", "python", "go", "javascript", "bash", "rust")
 NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
+JAVA_RESERVED = frozenset("""
+    abstract assert boolean break byte case catch char class const continue default do double
+    else enum extends final finally float for goto if implements import instanceof int interface
+    long native new package private protected public return short static strictfp super switch
+    synchronized this throw throws transient try void volatile while true false null
+""".split())
 REPOSITORY = "https://github.com/Nanofaas/nanofaas-sdks"
 ASSETS = Path(str(files("fn_init").joinpath("assets")))
 
@@ -24,6 +30,8 @@ def to_class_name(name: str) -> str:
 
 def to_package(name: str) -> str:
     clean = re.sub(r"[-_]", "", name)
+    if clean in JAVA_RESERVED:
+        clean += "_"
     return f"it.unimib.datai.nanofaas.examples.{clean}"
 
 
@@ -51,6 +59,7 @@ def _directory(root: Path, relative: str) -> Path:
 
 def _external(root: Path, sdk: str) -> tuple[Path, dict]:
     root = root.resolve(strict=True)
+    checkout = root
     catalog = root / "catalog.yaml"
     release = None
     if catalog.exists() or catalog.is_symlink():
@@ -66,7 +75,13 @@ def _external(root: Path, sdk: str) -> tuple[Path, dict]:
     release = release or spec.get("version")
     if not isinstance(release, str) or not re.fullmatch(r"\d+\.\d+\.\d+", release) or spec.get("version", release) != release:
         raise ValueError("Invalid or conflicting SDK version")
-    return _directory(root, spec.get("templates")), {"path": str(root), "version": release}
+    templates = _directory(root, spec.get("templates"))
+    if (checkout / ".git").exists():
+        revision = subprocess.check_output(
+            ["git", "-C", str(checkout), "rev-parse", "--verify", "HEAD"], text=True
+        ).strip()
+        return templates, {"git": checkout.as_uri(), "rev": revision, "version": release}
+    return templates, {"path": str(root), "version": release}
 
 
 def _release() -> dict:
@@ -75,10 +90,13 @@ def _release() -> dict:
         raise ValueError("Expected an HTTPS or local file SDK repository")
     release = version("fn-init")
     tag = f"refs/tags/v{release}"
-    refs = subprocess.check_output(
-        ["git", "ls-remote", "--exit-code", git, tag, tag + "^{}"],
-        text=True, timeout=30, stderr=subprocess.PIPE,
-    )
+    try:
+        refs = subprocess.check_output(
+            ["git", "ls-remote", "--exit-code", git, tag, tag + "^{}"],
+            text=True, timeout=30, stderr=subprocess.PIPE,
+        )
+    except subprocess.SubprocessError as error:
+        raise ValueError(f"Cannot resolve SDK tag v{release} at {git}") from error
     commits = {ref: sha for sha, ref in (line.split() for line in refs.splitlines())}
     sha = commits.get(tag + "^{}", commits.get(tag, ""))
     if not re.fullmatch("[0-9a-f]{40}", sha):
@@ -101,10 +119,13 @@ def _write_templates(source: Path, target: Path, values: dict[str, str], vscode:
         name = Path(render(str(relative), values))
         if name.is_absolute() or ".." in name.parts or any(part.lower() == ".git" for part in name.parts):
             raise ValueError(f"Unsafe template destination {name}")
+        content = template.read_text(encoding="utf-8")
+        if not values["SDK_REV"] and re.search(r"\{\{SDK_(GIT|REV)\}\}", content):
+            raise ValueError(f"{relative} requires a Git checkout as --sdk-root")
         dest = target / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         with dest.open("x", encoding="utf-8") as file:
-            file.write(render(template.read_text(encoding="utf-8"), values))
+            file.write(render(content, values))
         if dest.suffix == ".sh":
             dest.chmod(0o755)
         written += 1
@@ -147,7 +168,7 @@ def generate_function(name: str, sdk: str, out: Path, *, vscode: bool = False,
         "FUNCTION_NAME": name, "CLASS_NAME": to_class_name(name),
         "PACKAGE": package, "PACKAGE_PATH": package.replace(".", "/"),
         "SDK_VERSION": pin["version"], "SDK_GIT": pin.get("git", ""),
-        "SDK_REV": pin.get("rev", ""), "SDK_PATH": pin.get("path", ""),
+        "SDK_REV": pin.get("rev", ""), "SDK_PATH": str(templates.parent) if sdk_root else "",
         "LANG": sdk, "RUNTIME": "exec" if sdk == "bash" else sdk,
         "IMAGE_TAG": f"nanofaas/{sdk}-{name}:latest",
     }
@@ -159,7 +180,8 @@ def generate_function(name: str, sdk: str, out: Path, *, vscode: bool = False,
         if not append:
             _family(staged, name)
         _write_templates(templates, impl, values, vscode)
-        if sdk_root is None and sdk in ("java", "java-lite"):
+        if (sdk in ("java", "java-lite") and (impl / "build.gradle").is_file()
+                and not (impl / "gradlew").exists() and not (impl / "gradle/wrapper").exists()):
             shutil.copytree(ASSETS / "wrapper", impl, dirs_exist_ok=True)
             (impl / "gradlew").chmod(0o755)
         deploy = impl / "deploy.yaml"

@@ -140,3 +140,48 @@ def test_external(tmp_path, catalog):
     with pytest.raises(ValueError):
         generate_function("link", "python", tmp_path, sdk_root=root)
     assert not (tmp_path / "link").exists()
+
+@pytest.mark.parametrize("name", ["yes", "on", "null"])
+def test_yaml_names_remain_strings(tmp_path, name):
+    impl = generate_function(name, "python", tmp_path)
+    deploy = yaml.safe_load((impl / "deploy.yaml").read_text())
+    assert deploy["name"] == deploy["catalog"]["family"] == name
+
+
+def test_java_keyword(tmp_path):
+    impl = generate_function("class", "java", tmp_path)
+    handler = next(impl.rglob("ClassHandler.java"))
+    assert handler.parent.name == "class_"
+    assert handler.read_text().startswith("package it.unimib.datai.nanofaas.examples.class_;")
+
+
+def test_external_git_catalog(tmp_path, release):
+    root = tmp_path / "release"
+    (root / "catalog.yaml").write_text("schemaVersion: 1\nversion: 2.0.0\nentries:\n  java: {path: impl}\n")
+    base = root / "impl"
+    templates = base / "templates"
+    templates.mkdir(parents=True)
+    (base / "sdk.yaml").write_text("schemaVersion: 1\nid: java\nruntime: java\ntemplates: templates\n")
+    (templates / "build.gradle.tmpl").write_text("{{SDK_GIT}}@{{SDK_REV}}")
+    impl = generate_function("demo", "java", tmp_path, sdk_root=root)
+    assert (impl / "build.gradle").read_text() == f"{root.as_uri()}@{release}"
+    assert (impl / "gradlew").is_file()
+    assert yaml.safe_load((impl / "deploy.yaml").read_text())["sdkSource"]["rev"] == release
+
+
+def test_unresolved_pin_does_not_create_project(tmp_path):
+    root = tmp_path / "external"
+    templates = root / "templates"
+    templates.mkdir(parents=True)
+    (root / "sdk.yaml").write_text("schemaVersion: 1\nid: python\nruntime: python\ntemplates: templates\nversion: 2.0.0\n")
+    (templates / "pyproject.toml.tmpl").write_text("{{SDK_GIT}}@{{SDK_REV}}")
+    with pytest.raises(ValueError, match="Git"):
+        generate_function("demo", "python", tmp_path, sdk_root=root)
+    assert not (tmp_path / "demo").exists()
+
+
+def test_no_release_no_output(tmp_path, monkeypatch):
+    monkeypatch.setenv("NANOFAAS_SDK_GIT", (tmp_path / "missing").as_uri())
+    with pytest.raises(ValueError, match="SDK tag"):
+        generate_function("demo", "rust", tmp_path)
+    assert not (tmp_path / "demo").exists()

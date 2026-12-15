@@ -20,7 +20,9 @@ while True:
             raise
         time.sleep(0.5)
     else:
-        if response.status != 200 or body != case["expected"]:
+        if "expectedStatusCode" in case and response.getheader("X-NanoFaaS-Function-Status") != "true":
+            raise SystemExit(f"Missing explicit status marker: HTTP {response.status}, {body!r}")
+        if response.status != case.get("expectedStatusCode", 200) or body != case["expected"]:
             raise SystemExit(f"Unexpected result: HTTP {response.status}, {body!r}")
         print(f"HTTP {response.status} {body}")
         break
