@@ -1,0 +1,4 @@
+include catalog.yaml gradlew gradlew.bat
+recursive-include gradle/wrapper *
+recursive-include sdks *.tmpl
+recursive-include runtimes/watchdog/templates *.tmpl

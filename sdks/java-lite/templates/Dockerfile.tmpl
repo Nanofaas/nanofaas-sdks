@@ -1,0 +1,4 @@
+FROM gcr.io/distroless/java25-debian13:nonroot
+WORKDIR /app
+COPY build/install/{{FUNCTION_NAME}}/lib/ lib/
+ENTRYPOINT ["java", "-cp", "lib/*", "{{PACKAGE}}.{{CLASS_NAME}}Application"]

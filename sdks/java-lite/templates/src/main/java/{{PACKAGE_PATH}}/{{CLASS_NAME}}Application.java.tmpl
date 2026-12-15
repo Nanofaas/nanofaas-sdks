@@ -1,0 +1,10 @@
+package {{PACKAGE}};
+
+import it.unimib.datai.nanofaas.sdk.lite.NanofaasRuntime;
+
+public class {{CLASS_NAME}}Application {
+    public static void main(String[] args) {
+        NanofaasRuntime.builder().handler(new {{CLASS_NAME}}Handler())
+                .functionName("{{FUNCTION_NAME}}").build().start();
+    }
+}

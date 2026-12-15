@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fn-init"
+dynamic = ["version"]
+requires-python = ">=3.12"
+dependencies = ["typer>=0.12.5", "rich>=13.8", "PyYAML>=6.0.2"]
+description = "Generate standalone NanoFaaS function families"
+license-files = ["LICENSE"]
+
+[project.scripts]
+fn-init = "fn_init.main:entry"
+
+[tool.setuptools]
+packages = ["fn_init"]
+package-dir = {"" = "tools/fn-init/src"}
+
+[tool.uv]
+cache-keys = [{file = "pyproject.toml"}, {file = "setup.py"}, {file = "catalog.yaml"}, {file = "tools/fn-init/src/**/*.py"}, {file = "**/*.tmpl"}, {file = "gradle/wrapper/*"}]

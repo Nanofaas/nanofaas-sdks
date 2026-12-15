@@ -1,0 +1,16 @@
+name: {{FUNCTION_NAME}}
+image: {{IMAGE_TAG}}
+timeoutMs: 10000
+concurrency: 2
+executionMode: DEPLOYMENT
+x-cli:
+  build:
+    context: .
+    dockerfile: Dockerfile
+    push: false
+catalog:
+  family: {{FUNCTION_NAME}}
+  runtime: {{RUNTIME}}
+  description: {{FUNCTION_NAME}} function
+  defaultImage: {{IMAGE_TAG}}
+  defaultPayload: ../payloads/happy-path.json

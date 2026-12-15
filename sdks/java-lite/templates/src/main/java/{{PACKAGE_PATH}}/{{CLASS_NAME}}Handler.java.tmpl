@@ -1,0 +1,26 @@
+package {{PACKAGE}};
+
+import it.unimib.datai.nanofaas.common.model.InvocationRequest;
+import it.unimib.datai.nanofaas.common.runtime.FunctionHandler;
+import it.unimib.datai.nanofaas.common.runtime.HandlerResponse;
+import it.unimib.datai.nanofaas.sdk.lite.FunctionContext;
+import org.slf4j.Logger;
+
+import java.util.Map;
+
+public class {{CLASS_NAME}}Handler implements FunctionHandler {
+
+    private static final Logger log = FunctionContext.getLogger({{CLASS_NAME}}Handler.class);
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public Object handle(InvocationRequest request) {
+        log.info("{{FUNCTION_NAME}} invoked, executionId={}", FunctionContext.getExecutionId());
+        Map<String, Object> input = request.input() instanceof Map ? (Map<String, Object>) request.input() : Map.of();
+        if (input.get("text") == null || input.get("text").toString().isBlank()) {
+            return HandlerResponse.of(Map.of("error", "Field 'text' is required and must be non-empty"), 422);
+        }
+        // TODO: implement handler logic
+        return Map.of("result", "ok");
+    }
+}

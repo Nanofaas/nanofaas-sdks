@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+repo='{{SDK_GIT}}'
+rev='{{SDK_REV}}'
+sdk=.nanofaas/sdk
+if [ ! -d "$sdk/.git" ]; then
+    git clone --quiet --no-checkout -- "$repo" "$sdk"
+    git -C "$sdk" checkout --quiet --detach "$rev"
+fi
+test "$(git -C "$sdk" remote get-url origin)" = "$repo"
+test "$(git -C "$sdk" rev-parse HEAD)" = "$rev"
+test -z "$(git -C "$sdk" status --porcelain --untracked-files=normal)"
+dir="$PWD"
+(
+    cd "$sdk/sdks/javascript"
+    npm ci
+    npm run build
+    npm pack --silent --pack-destination "$dir"
+)
+mv "nanofaas-function-sdk-{{SDK_VERSION}}.tgz" sdk.tgz
+npm install
