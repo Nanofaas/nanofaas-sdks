@@ -54,7 +54,7 @@
   "followUpCase": "success",
   "config": {
     "deadlineMs": 3000,
-    "bodyReadTimeoutMs": 40,
+    "bodyReadTimeoutMs": 150,
     "handlerTimeoutMs": 100,
     "maxOutputBytes": 512,
     "legacyCallbackPath": "/callbacks/seed:complete",
