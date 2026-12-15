@@ -85,7 +85,7 @@ class SharedFailureWireCorpusTest {
     @Test
     void incompleteUploadsDoNotPoisonLaterRequests() throws Exception {
         JsonNode corpus = MAPPER.readTree(Files.readAllBytes(
-                CorpusTestSupport.find("sdks/runtime-contract/failure-wire-corpus.json")));
+                CorpusTestSupport.find("runtime-contract/failure-wire-corpus.json")));
         JsonNode config = corpus.path("config");
         String payload = corpus.path("invocationEnvelope").path("valid").toString();
         CASE.set("success");
@@ -131,7 +131,7 @@ class SharedFailureWireCorpusTest {
     @ValueSource(strings = {"none", "env", "header", "both"})
     void answersEveryCaseOverHttpWithoutCallbacks(String source) throws Exception {
         JsonNode corpus = MAPPER.readTree(Files.readAllBytes(
-                CorpusTestSupport.find("sdks/runtime-contract/failure-wire-corpus.json")));
+                CorpusTestSupport.find("runtime-contract/failure-wire-corpus.json")));
         CorpusTestSupport.validate(corpus);
         JsonNode config = corpus.path("config");
         MAX_OUTPUT.set(config.path("maxOutputBytes").asInt());

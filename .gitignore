@@ -1,0 +1,14 @@
+.gitnexus
+.superpowers/
+.gradle/
+build/
+target/
+.venv/
+.pytest_cache/
+__pycache__/
+*.egg-info/
+node_modules/
+dist/
+build-test/
+*.pyc
+.DS_Store

@@ -19,7 +19,7 @@ impl Write for Sink {
 #[test]
 fn shared_corpus_and_reserved_fields_use_canonical_json() {
     let corpus: Value =
-        serde_json::from_str(include_str!("../../runtime-contract/logging-corpus.json")).unwrap();
+        serde_json::from_str(include_str!("../../../runtime-contract/logging-corpus.json")).unwrap();
     for case in corpus["cases"].as_array().unwrap() {
         let buffer = Arc::new(Mutex::new(Vec::new()));
         let sink = Sink(buffer.clone());

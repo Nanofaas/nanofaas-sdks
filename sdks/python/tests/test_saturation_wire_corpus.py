@@ -16,7 +16,7 @@ from sdks.python.tests.runtime_corpus_adapter import (
 )
 
 
-CONTRACT_DIR = Path(__file__).resolve().parents[2] / "runtime-contract"
+CONTRACT_DIR = Path(__file__).resolve().parents[3] / "runtime-contract"
 CORPUS = CONTRACT_DIR / "saturation-wire-corpus.json"
 VALIDATOR = CONTRACT_DIR / "validate_saturation_wire_corpus.py"
 

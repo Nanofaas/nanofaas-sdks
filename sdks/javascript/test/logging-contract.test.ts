@@ -11,7 +11,7 @@ test("logger consumes shared corpus without overwriting runtime fields", () => {
     const originalLog = console.log, originalError = console.error;
     console.log = console.error = (line: unknown) => { lines.push(String(line)); };
     try {
-        const corpus = JSON.parse(readFileSync(new URL("../../../runtime-contract/logging-corpus.json", import.meta.url), "utf8"));
+        const corpus = JSON.parse(readFileSync(new URL("../../../../runtime-contract/logging-corpus.json", import.meta.url), "utf8"));
         for (const item of corpus.cases) {
             const input = item.input;
             const log = createLogger("contract");

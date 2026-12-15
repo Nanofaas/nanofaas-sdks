@@ -41,12 +41,12 @@ func loadFailureCorpus(t *testing.T) failureCorpus {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	output, err := exec.CommandContext(ctx, "python3", "../../runtime-contract/validate_saturation_wire_corpus.py",
-		"../../runtime-contract/failure-wire-corpus.json").CombinedOutput()
+	output, err := exec.CommandContext(ctx, "python3", "../../../runtime-contract/validate_saturation_wire_corpus.py",
+		"../../../runtime-contract/failure-wire-corpus.json").CombinedOutput()
 	if err != nil {
 		t.Fatalf("shared failure validator: %v\n%s", err, output)
 	}
-	data, err := os.ReadFile("../../runtime-contract/failure-wire-corpus.json")
+	data, err := os.ReadFile("../../../runtime-contract/failure-wire-corpus.json")
 	if err != nil {
 		t.Fatal(err)
 	}

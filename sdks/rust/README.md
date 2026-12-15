@@ -2,17 +2,17 @@
 
 Rust SDK for authoring nanofaas functions: a warm HTTP runtime (`/invoke`, `/health`, `/metrics`)
 with the same wire contract and limits as the Go, Java, Python and JavaScript
-SDKs. Conformance to `sdks/runtime-contract/README.md` is checked by executing every scenario of
+SDKs. Conformance to `runtime-contract/README.md` is checked by executing every scenario of
 `saturation-wire-corpus.json` in `cargo test`.
 
 ## Usage
 
-The crate is not published; depend on it by path. The package is `nanofaas-sdk`, the library is
-`nanofaas`:
+Use the full commit of the selected catalog release in place of SDK_SHA.
+The package is `nanofaas-sdk` and the library is `nanofaas`.
 
 ```toml
 [dependencies]
-nanofaas-sdk = { path = "../../sdks/rust" }
+nanofaas-sdk = { git = "https://github.com/Nanofaas/nanofaas-sdks", rev = "SDK_SHA" }
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```

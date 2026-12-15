@@ -83,7 +83,7 @@ type ActualResponse = {
 type HandlerObservation = { started: boolean; cancelRequested: boolean; terminal: string };
 
 const corpus = JSON.parse(
-    await readFile(resolve("..", "runtime-contract", "saturation-wire-corpus.json"), "utf8"),
+    await readFile(resolve("..", "..", "runtime-contract", "saturation-wire-corpus.json"), "utf8"),
 ) as Corpus;
 
 function deferred(): { promise: Promise<void>; resolve: () => void } {

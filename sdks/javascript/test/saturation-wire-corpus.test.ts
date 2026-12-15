@@ -105,8 +105,8 @@ function projectScenario(value: unknown): ScenarioProjection {
 }
 
 test("consumes the shared runtime saturation wire contract", async () => {
-    const corpusPath = resolve("..", "runtime-contract", "saturation-wire-corpus.json");
-    const validator = resolve("..", "runtime-contract", "validate_saturation_wire_corpus.py");
+    const corpusPath = resolve("..", "..", "runtime-contract", "saturation-wire-corpus.json");
+    const validator = resolve("..", "..", "runtime-contract", "validate_saturation_wire_corpus.py");
     await execute("python3", [validator, "--run-mutations", corpusPath], { timeout: 10_000 });
     const corpus = record(JSON.parse(await readFile(corpusPath, "utf8")), "corpus");
     string(corpus.schemaVersion, "schemaVersion");

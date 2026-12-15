@@ -31,11 +31,11 @@ class SaturationCorpusRuntimeMismatchTest {
     void dispatchRetryIdentityMatchesRealResponses() throws Exception {
         Path root = Path.of("").toAbsolutePath();
         while (root != null && !Files.isRegularFile(root.resolve(
-                "sdks/runtime-contract/saturation-wire-corpus.json"))) root = root.getParent();
+                "runtime-contract/saturation-wire-corpus.json"))) root = root.getParent();
         assertNotNull(root, "repository root");
-        Path corpusPath = root.resolve("sdks/runtime-contract/saturation-wire-corpus.json");
+        Path corpusPath = root.resolve("runtime-contract/saturation-wire-corpus.json");
         Process validator = new ProcessBuilder("python3", root.resolve(
-                "sdks/runtime-contract/validate_saturation_wire_corpus.py").toString(),
+                "runtime-contract/validate_saturation_wire_corpus.py").toString(),
                 corpusPath.toString()).redirectErrorStream(true).start();
         assertTrue(validator.waitFor(10, TimeUnit.SECONDS));
         assertEquals(0, validator.exitValue(), new String(validator.getInputStream().readAllBytes()));

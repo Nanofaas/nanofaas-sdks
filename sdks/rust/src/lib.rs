@@ -1,5 +1,5 @@
 //! nanofaas function SDK for Rust: a warm HTTP runtime serving `/invoke`, `/health` and
-//! `/metrics` under the admission and byte-limit rules of `sdks/runtime-contract/README.md`.
+//! `/metrics` under the admission and byte-limit rules of `runtime-contract/README.md`.
 //! A warm invocation's result travels only in its HTTP response: the runtime sends no callback.
 
 mod bounded;

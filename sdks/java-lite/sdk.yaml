@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "id": "java-lite",
+  "runtime": "java-lite",
+  "templates": "templates"
+}

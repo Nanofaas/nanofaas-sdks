@@ -6,8 +6,8 @@ import { resolve } from "node:path";
 import { test } from "node:test";
 import { HandlerResponse, createRuntime, type JsonValue } from "../src/index.js";
 
-execFileSync("python3", [resolve("..", "runtime-contract", "validate_saturation_wire_corpus.py"), resolve("..", "runtime-contract", "failure-wire-corpus.json")], { timeout: 10000 });
-const corpus = JSON.parse(await readFile(resolve("..", "runtime-contract", "failure-wire-corpus.json"), "utf8"));
+execFileSync("python3", [resolve("..", "..", "runtime-contract", "validate_saturation_wire_corpus.py"), resolve("..", "..", "runtime-contract", "failure-wire-corpus.json")], { timeout: 10000 });
+const corpus = JSON.parse(await readFile(resolve("..", "..", "runtime-contract", "failure-wire-corpus.json"), "utf8"));
 type Expected = { httpStatus: number; errorCode: string | null; handlerStarted: boolean; callbackRequests: number };
 const expectations = Object.fromEntries(Object.entries(corpus.contractDefinitions).map(([name, definition]) =>
     [name, { ...definition as object, ...corpus.knownDifferences.javascript?.[name] } as Expected]));

@@ -1,4 +1,4 @@
-//! Executes `sdks/runtime-contract/saturation-wire-corpus.json` against this runtime: first the
+//! Executes `runtime-contract/saturation-wire-corpus.json` against this runtime: first the
 //! shared Python validator, then a typed parse that rejects unknown fields, then every scenario
 //! through the real router and counters.
 
@@ -259,7 +259,7 @@ fn corpus_path() -> PathBuf {
     std::env::var_os("NANOFAAS_SATURATION_CORPUS").map_or_else(
         || {
             Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../runtime-contract/saturation-wire-corpus.json")
+                .join("../../runtime-contract/saturation-wire-corpus.json")
         },
         PathBuf::from,
     )

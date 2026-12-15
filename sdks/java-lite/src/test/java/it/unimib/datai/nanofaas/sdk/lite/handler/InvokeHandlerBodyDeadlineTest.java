@@ -27,7 +27,7 @@ class InvokeHandlerBodyDeadlineTest {
     void stalledRequestBodyGetsFiniteCanonicalTimeout() throws Exception {
         ObjectMapper mapper = new ObjectMapper();
         var corpus = mapper.readTree(java.nio.file.Files.readAllBytes(
-                SharedFailureWireCorpusTest.find("sdks/runtime-contract/failure-wire-corpus.json")));
+                SharedFailureWireCorpusTest.find("runtime-contract/failure-wire-corpus.json")));
         var config = corpus.path("config");
         var expected = corpus.path("contractDefinitions").path("ingress-io-timeout");
         RuntimeLimits limits = new RuntimeLimits(1, 1_024, 1_024,

@@ -9,7 +9,7 @@ from nanofaas.sdk import context
 from nanofaas.sdk.logging import JsonFormatter
 import pytest
 
-CORPUS = Path(__file__).resolve().parents[2] / 'runtime-contract/logging-corpus.json'
+CORPUS = Path(__file__).resolve().parents[3] / 'runtime-contract/logging-corpus.json'
 
 
 def test_json_formatter_consumes_shared_corpus(monkeypatch):

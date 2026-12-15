@@ -51,7 +51,7 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/miciav/nanofaas/function-sdk-go/nanofaas"
+	"github.com/Nanofaas/nanofaas-sdks/sdks/go/nanofaas"
 )
 
 func main() {
@@ -70,7 +70,7 @@ func main() {
 ## Development
 
 ```bash
-cd function-sdk-go
+cd sdks/go
 go mod tidy
 go test ./...
 ```

@@ -13,7 +13,7 @@ import (
 
 func TestSharedLoggingCorpus(t *testing.T) {
 	t.Setenv("NANOFAAS_LOG_FORMAT", "json")
-	data, err := os.ReadFile("../../runtime-contract/logging-corpus.json")
+	data, err := os.ReadFile("../../../runtime-contract/logging-corpus.json")
 	if err != nil {
 		t.Fatal(err)
 	}

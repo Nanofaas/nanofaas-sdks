@@ -268,5 +268,5 @@ func saturationCorpusPath(t *testing.T) string {
 	if configured := os.Getenv("NANOFAAS_SATURATION_CORPUS"); configured != "" {
 		return configured
 	}
-	return filepath.Join(filepath.Dir(source), "..", "..", "runtime-contract", "saturation-wire-corpus.json")
+	return filepath.Join(filepath.Dir(source), "..", "..", "..", "runtime-contract", "saturation-wire-corpus.json")
 }

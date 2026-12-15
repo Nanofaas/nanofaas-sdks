@@ -17,7 +17,7 @@ final class CorpusTestSupport {
         throw new AssertionError("missing " + relative);
     }
     static JsonNode load() throws Exception {
-        return MAPPER.readTree(Files.readAllBytes(find("sdks/runtime-contract/saturation-wire-corpus.json")));
+        return MAPPER.readTree(Files.readAllBytes(find("runtime-contract/saturation-wire-corpus.json")));
     }
     @SuppressWarnings("codeql[java/relative-path-command]") // Test toolchain intentionally resolves python3 via PATH.
     static void validate(JsonNode corpus) throws Exception {
@@ -25,7 +25,7 @@ final class CorpusTestSupport {
         try {
             Files.write(temporary, MAPPER.writeValueAsBytes(corpus));
             Process process = new ProcessBuilder("python3",
-                    find("sdks/runtime-contract/validate_saturation_wire_corpus.py").toString(),
+                    find("runtime-contract/validate_saturation_wire_corpus.py").toString(),
                     temporary.toString()).redirectErrorStream(true).start();
             assertTrue(process.waitFor(10, TimeUnit.SECONDS), "validator timeout");
             assertEquals(0, process.exitValue(), new String(process.getInputStream().readAllBytes()));

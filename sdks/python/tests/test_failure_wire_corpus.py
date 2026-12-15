@@ -14,7 +14,7 @@ from nanofaas.sdk import decorator
 from nanofaas.sdk.response import HandlerResponse
 import nanofaas.runtime.app as runtime_app
 
-CONTRACT = Path(__file__).parents[2] / "runtime-contract"
+CONTRACT = Path(__file__).parents[3] / "runtime-contract"
 subprocess.run([sys.executable, str(CONTRACT / "validate_saturation_wire_corpus.py"), str(CONTRACT / "failure-wire-corpus.json")], check=True, timeout=10)
 CORPUS = json.loads((CONTRACT / "failure-wire-corpus.json").read_text())
 CONFIG = CORPUS["config"]

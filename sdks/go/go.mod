@@ -1,4 +1,4 @@
-module github.com/miciav/nanofaas/function-sdk-go
+module github.com/Nanofaas/nanofaas-sdks/sdks/go
 
 go 1.26.0
 

@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "id": "bash",
+  "runtime": "exec",
+  "templates": "templates"
+}

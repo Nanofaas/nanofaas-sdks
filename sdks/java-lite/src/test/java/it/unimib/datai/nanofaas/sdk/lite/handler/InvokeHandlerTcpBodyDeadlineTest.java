@@ -20,7 +20,7 @@ class InvokeHandlerTcpBodyDeadlineTest {
     @Timeout(15)
     void partialTcpUploadTimesOutWithoutStartingHandlerOrRetainingCapacity(boolean chunked, String body) throws Exception {
         assertPartialTcpUpload(chunked, body, new ObjectMapper().readTree(java.nio.file.Files.readAllBytes(
-                SharedFailureWireCorpusTest.find("sdks/runtime-contract/failure-wire-corpus.json"))));
+                SharedFailureWireCorpusTest.find("runtime-contract/failure-wire-corpus.json"))));
     }
 
     void assertPartialTcpUpload(boolean chunked, String body, com.fasterxml.jackson.databind.JsonNode corpus) throws Exception {

@@ -47,9 +47,9 @@ class SharedFailureWireCorpusTest {
     @ParameterizedTest
     @ValueSource(strings = {"none", "env", "header", "both"})
     void answersEveryCaseOverHttpWithoutCallbacks(String source) throws Exception {
-        JsonNode corpus = MAPPER.readTree(Files.readAllBytes(find("sdks/runtime-contract/failure-wire-corpus.json")));
-        Process validator = new ProcessBuilder("python3", find("sdks/runtime-contract/validate_saturation_wire_corpus.py").toString(),
-                find("sdks/runtime-contract/failure-wire-corpus.json").toString()).redirectErrorStream(true).start();
+        JsonNode corpus = MAPPER.readTree(Files.readAllBytes(find("runtime-contract/failure-wire-corpus.json")));
+        Process validator = new ProcessBuilder("python3", find("runtime-contract/validate_saturation_wire_corpus.py").toString(),
+                find("runtime-contract/failure-wire-corpus.json").toString()).redirectErrorStream(true).start();
         assertTrue(validator.waitFor(10, TimeUnit.SECONDS));
         assertEquals(0, validator.exitValue(), new String(validator.getInputStream().readAllBytes()));
         JsonNode config = corpus.path("config");

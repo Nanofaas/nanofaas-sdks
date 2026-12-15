@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "version": "0.24.0",
+  "entries": {
+    "java": {
+      "path": "sdks/java"
+    },
+    "java-lite": {
+      "path": "sdks/java-lite"
+    },
+    "go": {
+      "path": "sdks/go"
+    },
+    "python": {
+      "path": "sdks/python"
+    },
+    "rust": {
+      "path": "sdks/rust"
+    },
+    "javascript": {
+      "path": "sdks/javascript"
+    },
+    "bash": {
+      "path": "runtimes/watchdog"
+    }
+  }
+}

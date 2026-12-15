@@ -1,0 +1,46 @@
+import groovy.json.JsonSlurper
+
+plugins {
+    id 'base'
+    id 'io.spring.dependency-management' version "${springDependencyManagementVersion}" apply false
+    id 'org.graalvm.buildtools.native' version "${graalvmBuildToolsVersion}" apply false
+}
+
+def sdkVersion = new JsonSlurper().parse(file('catalog.yaml')).version
+allprojects {
+    group = 'io.github.nanofaas'
+    version = sdkVersion
+    repositories { mavenCentral() }
+}
+subprojects {
+    plugins.withId('java') {
+        java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+def verification = { String name, String dir, List<String> command ->
+    tasks.register(name, Exec) {
+        group = 'verification'
+        workingDir dir
+        commandLine command
+    }
+}
+def npmCi = verification('installJavaScript', 'sdks/javascript', ['npm', 'ci'])
+def js = verification('testJavaScript', 'sdks/javascript', ['npm', 'test'])
+js.configure { dependsOn npmCi }
+
+def checks = [
+    verification('testCatalog', '.', ['python3', '-m', 'unittest', 'discover', '-s', 'tests']),
+    verification('testContracts', '.', ['uv', 'run', '--no-project', '--python', '3.12',
+        '--with', 'pytest', '--with', 'jsonschema', 'python', '-m', 'pytest', '-q', 'runtime-contract']),
+    verification('testPython', '.', ['uv', 'run', '--project', 'sdks/python', '--locked', '--extra', 'test',
+        'python', '-m', 'pytest', '-q', 'sdks/python/tests']),
+    verification('testGo', 'sdks/go', ['go', 'test', '-mod=readonly', './...']),
+    verification('testRust', 'sdks/rust', ['cargo', 'test', '--locked']),
+    verification('testWatchdog', 'runtimes/watchdog', ['cargo', 'test', '--locked']),
+    js
+]
+tasks.named('check') {
+    dependsOn checks
+    dependsOn subprojects.collect { it.path + ':check' }
+}

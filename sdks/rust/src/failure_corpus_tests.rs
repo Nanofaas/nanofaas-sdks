@@ -171,11 +171,11 @@ async fn invoke(
 async fn executes_shared_failure_lifecycles_over_http_only() {
     crate::corpus_tests::run_shared_validator(
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../runtime-contract/failure-wire-corpus.json"),
+            .join("../../runtime-contract/failure-wire-corpus.json"),
         false,
     );
     let corpus: Value = serde_json::from_str(include_str!(
-        "../../runtime-contract/failure-wire-corpus.json"
+        "../../../runtime-contract/failure-wire-corpus.json"
     ))
     .unwrap();
     let follow_up = corpus["followUpCase"].as_str().unwrap();
