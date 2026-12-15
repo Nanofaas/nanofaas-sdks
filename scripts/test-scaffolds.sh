@@ -13,7 +13,9 @@ cleanup() {
     rm -rf -- "$tmp"
 }
 trap cleanup EXIT
-unset VIRTUAL_ENV PYTHONPATH UV_PROJECT_ENVIRONMENT NANOFAAS_SDK
+unset VIRTUAL_ENV PYTHONPATH UV_PROJECT_ENVIRONMENT
+# Even with a legacy override in the shell, Java must use the verified checkout.
+export NANOFAAS_SDK="$tmp/nonexistent"
 export UV_TOOL_DIR="$tmp/tools" UV_TOOL_BIN_DIR="$tmp/bin"
 git clone --quiet --no-tags --no-local --single-branch "$root" "$tmp/release"
 cd "$tmp"

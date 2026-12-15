@@ -13,7 +13,10 @@ class BuildTemplates(build_py):
     def run(self):
         super().run()
         target = Path(self.build_lib) / "fn_init" / "assets"
-        target.mkdir(parents=True, exist_ok=True)
+        # setuptools reuses build_lib between wheels. Mirror only current assets.
+        if target.exists():
+            shutil.rmtree(target)
+        target.mkdir(parents=True)
         for sdk, row in catalog["entries"].items():
             templates = Path(row["path"]) / "templates"
             for item in templates.rglob("*.tmpl"):

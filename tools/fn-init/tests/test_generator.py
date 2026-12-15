@@ -107,6 +107,9 @@ def test_scaffold(tmp_path, release, sdk):
     assert not any(b"{{" in data for f, data in snapshot(impl).items() if f.suffix != ".jar")
     assert json.loads((impl.parent / "payloads/missing-input.json").read_text())["expectedStatusCode"] == 422
     if sdk in ("java", "java-lite"):
+        settings = (impl / "settings.gradle").read_text()
+        assert "NANOFAAS_SDK" not in settings
+        assert "includeBuild('.nanofaas/sdk')" in settings
         assert (impl / "gradlew").stat().st_mode & 0o111
         assert (impl / "gradle/wrapper/gradle-wrapper.jar").is_file()
         assert next(impl.glob("src/test/**/*HandlerTest.java")).name == "TestOneHandlerTest.java"

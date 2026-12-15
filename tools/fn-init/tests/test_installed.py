@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
+import shutil
 import subprocess
+from zipfile import ZipFile
 
 from typer.testing import CliRunner
 
@@ -32,3 +34,28 @@ def test_wheel(tmp_path):
     for sdk in ("java", "java-lite", "python", "rust", "go", "javascript", "bash"):
         subprocess.run([env / "bin/fn-init", "demo", "--sdk", sdk, "-y"], cwd=tmp_path, env=clean, check=True)
         assert (tmp_path / "demo" / sdk / "Dockerfile").exists()
+    node = tmp_path / "demo/javascript"
+    assert (node / "package.json").is_file()
+    assert not list(node.glob("*.gradle"))
+
+
+def test_rebuilt_wheel_drops_removed_templates(tmp_path):
+    root = Path(__file__).resolve().parents[3]
+    project = tmp_path / "sdk"
+    project.mkdir()
+    for name in ("setup.py", "pyproject.toml", "catalog.yaml", "LICENSE", "gradlew", "gradlew.bat"):
+        shutil.copyfile(root / name, project / name)
+    for name in ("gradle/wrapper", "tools/fn-init/src/fn_init", "sdks/python/templates"):
+        shutil.copytree(root / name, project / name)
+    template = project / "sdks/python/templates/stale.tmpl"
+    template.write_text("obsolete")
+    wheel_dir = tmp_path / "dist"
+
+    def contains_template():
+        subprocess.run(["uv", "build", "--wheel", "--out-dir", wheel_dir, project], check=True)
+        with ZipFile(next(wheel_dir.glob("*.whl"))) as wheel:
+            return "fn_init/assets/python/stale.tmpl" in wheel.namelist()
+
+    assert contains_template()
+    template.unlink()
+    assert not contains_template()
