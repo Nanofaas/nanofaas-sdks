@@ -56,7 +56,14 @@ for sdk in "$@"; do
         python) uv run --locked python -m pytest -q ;;
         javascript) npm ci && npm test ;;
         go) go test -mod=readonly ./...; unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0 GOPRIVATE GOMODCACHE ;;
-        rust) cargo test --locked ;;
+        rust)
+            # Changing a lockfile must change the vendor paths copied by Docker.
+            test -f ".nanofaas/crates/nanofaas-sdk-$version/Cargo.toml" || {
+                echo "Missing versioned vendor directory for nanofaas-sdk $version" >&2
+                exit 1
+            }
+            cargo --config .nanofaas/config.toml test --locked --offline
+            ;;
         bash) bash tests/test_handler.sh ;;
         *) exit 2 ;;
     esac

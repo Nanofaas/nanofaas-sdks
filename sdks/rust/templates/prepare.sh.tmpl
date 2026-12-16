@@ -3,4 +3,4 @@ set -eu
 cd "$(dirname "$0")"
 if [ ! -f Cargo.lock ]; then cargo generate-lockfile; fi
 mkdir -p .nanofaas
-cargo vendor --locked .nanofaas/crates > .nanofaas/config.toml
+cargo vendor --locked --versioned-dirs .nanofaas/crates > .nanofaas/config.toml
