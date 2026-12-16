@@ -3,6 +3,7 @@ on:
   pull_request:
   push:
     branches: [main]
+    tags: ['v*']
 permissions:
   contents: read
 concurrency:
@@ -35,6 +36,9 @@ jobs:
         with:
           python-version: '3.12'
       - run: rustup default stable
-      - run: ./gradlew check
-      - run: bash scripts/test-scaffolds.sh
+      - run: python3 -m unittest discover -s tests -p test_ci.py
+      - name: Verify selected SDKs and invoke generated functions
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 -m scripts.ci
       - run: git diff --exit-code
