@@ -18,6 +18,31 @@ subprojects {
     }
 }
 
+// Inspect resolved production dependencies, including those brought in by shared libraries.
+configure([project(':sdk-java'), project(':sdk-java-lite')]) { sdk ->
+    plugins.withId('java') {
+        def boundaries = tasks.register('verifySdkBoundaries') {
+            group = 'verification'
+            def allowed = [sdk.name, 'handler-api', 'invocation-api', 'logging-runtime'] as Set
+            inputs.property('violations', providers.provider {
+                [sdk.configurations.compileClasspath, sdk.configurations.runtimeClasspath].collectMany { classpath ->
+                    classpath.incoming.resolutionResult.allComponents
+                            .collect { it.moduleVersion }
+                            .findAll { it?.group == 'io.github.nanofaas' && !(it.name in allowed) }
+                            .collect { "${classpath.name}: ${it}".toString() }
+                }
+            })
+            doLast {
+                def violations = inputs.properties.violations
+                if (violations) {
+                    throw new GradleException("${path} reaches forbidden components: ${violations}")
+                }
+            }
+        }
+        tasks.named('check') { dependsOn boundaries }
+    }
+}
+
 def verification = { String name, String dir, List<String> command ->
     tasks.register(name, Exec) {
         group = 'verification'
