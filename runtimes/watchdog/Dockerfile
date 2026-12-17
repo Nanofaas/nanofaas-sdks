@@ -20,9 +20,9 @@ RUN RUST_TARGET="$(uname -m)-unknown-linux-musl" && \
 # Runtime stage - scratch image for minimal size (~2MB)
 FROM scratch
 
-LABEL org.opencontainers.image.title="mcFaas Watchdog"
+LABEL org.opencontainers.image.title="NanoFaaS Watchdog"
 LABEL org.opencontainers.image.description="Lightweight Rust process supervisor for function containers"
-LABEL org.opencontainers.image.source="https://github.com/nanofaas/nanofaas"
+LABEL org.opencontainers.image.source="https://github.com/Nanofaas/nanofaas-sdks"
 
 COPY --from=builder /watchdog /watchdog
 
