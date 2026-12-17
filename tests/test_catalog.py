@@ -30,6 +30,9 @@ class CatalogTest(unittest.TestCase):
         base = ROOT / self.catalog['entries']['bash']['path']
         self.assertEqual(base, ROOT / 'runtimes/watchdog')
         self.assertTrue((base / 'src/main.rs').is_file())
+        runtime = (base / 'Dockerfile').read_text().split('FROM scratch')[-1]
+        self.assertIn('LABEL org.opencontainers.image.source="https://github.com/Nanofaas/nanofaas-sdks"',
+                      runtime.splitlines())
 
     def test_independent(self):
         self.assertRegex(self.version, r'^\d+\.\d+\.\d+$')
