@@ -1,4 +1,4 @@
-"""Select SDK tests and generated-function smoke checks from the PR diff."""
+"""Select SDK tests and generated-function smoke checks from the merge diff."""
 import json
 import os
 from pathlib import Path
@@ -44,14 +44,20 @@ def commands(selected):
     return [["./gradlew", *tasks], ["bash", "scripts/test-scaffolds.sh", *sorted(selected)]]
 
 
+def changed_paths(base, cwd=ROOT):
+    if not base:
+        return None
+    diff = subprocess.run(
+        ["git", "diff", "--no-renames", "--name-only", "-z", base, "HEAD", "--"],
+        cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    if diff.returncode:
+        return None
+    return [os.fsdecode(name) for name in diff.stdout.split(b"\0") if name]
+
+
 if __name__ == "__main__":
-    base = os.environ.get("PR_BASE")
-    changes = None
-    if base:
-        diff = subprocess.run(["git", "diff", "--no-renames", "--name-only", "-z", base, "HEAD", "--"],
-                              cwd=ROOT, stdout=subprocess.PIPE)
-        if diff.returncode == 0:
-            changes = [os.fsdecode(name) for name in diff.stdout.split(b"\0") if name]
+    changes = changed_paths(os.environ.get("PR_BASE"))
     for command in commands(select(changes)):
         print(*command, flush=True)
         subprocess.run(command, cwd=ROOT, check=True)
