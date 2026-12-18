@@ -52,8 +52,22 @@ class SelectionTest(unittest.TestCase):
 
     def test_tag(self):
         workflow = Path(".github/workflows/ci.yml").read_text()
-        self.assertIn("github.ref == 'refs/heads/main' && github.event.before", workflow)
-        self.assertIn("tags: ['v*']", workflow)
+        self.assertIn("steps.scope.outputs.base", workflow)
+        self.assertIn("tags: ['v*', 'sdks/go/v*']", workflow)
         self.assertIn("python3 -m scripts.ci", workflow)
         self.assertNotIn("contents: write", workflow)
         self.assertNotIn("docker push", workflow)
+
+
+class CatalogScopeTest(unittest.TestCase):
+    def test_checks_are_conditioned_on_plan(self):
+        # The catalog tests also run via Gradle with a standard-library Python.
+        workflow = Path(".github/workflows/ci.yml").read_text()
+        self.assertIn("Nanofaas/.github/actions/ci-scope@", workflow)
+        self.assertIn("PR_BASE: ${{ steps.scope.outputs.base }}", workflow)
+        self.assertIn("steps.verify.outcome", workflow)
+        self.assertIn("if: always()", workflow)
+        self.assertNotIn("python3 -m unittest discover", workflow)
+        steps = workflow.split("id: scope", 1)[1].split("      - ")[1:]
+        for step in steps[:-1]:
+            self.assertRegex(step, r"if: (?:&verify steps.scope.outputs.scope|\*verify)")
