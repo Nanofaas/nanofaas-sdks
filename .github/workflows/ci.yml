@@ -24,7 +24,7 @@ jobs:
           fetch-depth: 0
       - name: Check documentation and prior verification
         id: scope
-        uses: Nanofaas/.github/actions/ci-scope@ef8470b4c3f289512f4efae88c8b8ff0bf7e908e
+        uses: Nanofaas/.github/actions/ci-scope@2367e959e1472d421f33510030565e70b62275d5
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         if: &verify steps.scope.outputs.scope == 'run' || steps.scope.outputs.scope == 'full'
         with:
