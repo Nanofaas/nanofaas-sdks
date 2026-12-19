@@ -91,13 +91,13 @@ def test_invalid_name(tmp_path, name):
 
 
 @pytest.mark.parametrize("sdk", ["java", "java-lite", "python", "javascript", "go", "rust", "bash"])
-def test_scaffold(tmp_path, release, sdk):
+def test_scaffold(tmp_path, release, sdk_version, sdk):
     impl = generate_function("test-one", sdk, tmp_path, vscode=True)
     family = yaml.safe_load((impl.parent / "function.yaml").read_text())
     assert family["version"] == "0.1.0" and family["name"] == "test-one"
     deploy = yaml.safe_load((impl / "deploy.yaml").read_text())
     assert deploy["sdkSource"]["rev"] == release
-    assert deploy["sdkSource"]["version"] == "0.24.0"
+    assert deploy["sdkSource"]["version"] == sdk_version
     assert deploy["x-cli"]["build"]["context"] == "."
     assert deploy["x-cli"]["build"]["dockerfile"] == "Dockerfile"
     assert deploy["catalog"]["runtime"] == ("exec" if sdk == "bash" else sdk)

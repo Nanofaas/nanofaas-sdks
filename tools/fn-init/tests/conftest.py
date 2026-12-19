@@ -1,10 +1,17 @@
+import json
 import subprocess
+from pathlib import Path
 
 import pytest
 
 
+@pytest.fixture(scope="session")
+def sdk_version():
+    return json.loads((Path(__file__).resolve().parents[3] / "catalog.yaml").read_text())["version"]
+
+
 @pytest.fixture(autouse=True)
-def release(tmp_path, monkeypatch):
+def release(tmp_path, monkeypatch, sdk_version):
     repo = tmp_path / "release"
     repo.mkdir()
     def git(*args):
@@ -12,6 +19,6 @@ def release(tmp_path, monkeypatch):
                                         *args], cwd=repo, text=True).strip()
     git("init", "-q")
     git("commit", "--allow-empty", "-qm", "Release")
-    git("tag", "v0.24.0")
+    git("tag", f"v{sdk_version}")
     monkeypatch.setenv("NANOFAAS_SDK_GIT", repo.as_uri())
     return git("rev-parse", "HEAD")
