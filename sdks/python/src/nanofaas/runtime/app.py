@@ -80,8 +80,8 @@ async def lifespan(app: FastAPI):
 
     Imports the module identified by ``HANDLER_MODULE`` and verifies that it
     registered a handler via :func:`~nanofaas.sdk.decorator.nanofaas_function`.
-    Logs a warning if no handler was found (via :func:`~nanofaas.sdk.decorator.get_registered_handler`);
-    logs an error (with traceback) if the module import or any initialization fails.
+    Import or initialization errors abort startup. Embedded callers may
+    register a handler before entering the lifespan.
 
     :param app: The FastAPI application instance (required by the lifespan
         protocol but unused directly).
@@ -91,17 +91,13 @@ async def lifespan(app: FastAPI):
     """
     sdk_logging.configure_logging(force=False)
     if HANDLER_MODULE:
-        try:
-            logger.info(f"Loading handler module: {HANDLER_MODULE}")
-            importlib.import_module(HANDLER_MODULE)
-            if not decorator.get_registered_handler():
-                logger.warning(
-                    f"Module {HANDLER_MODULE} loaded but no function decorated with @nanofaas_function"
-                )
-            else:
-                logger.info("Successfully registered handler")
-        except Exception as e:
-            logger.exception(f"Failed to load handler module {HANDLER_MODULE}: {e}")
+        logger.info("Loading handler module %s", HANDLER_MODULE)
+        importlib.import_module(HANDLER_MODULE)
+    if decorator.get_registered_handler() is None:
+        raise RuntimeError(
+            "No handler registered. Set HANDLER_MODULE to a module containing "
+            "a function decorated with @nanofaas_function."
+        )
     try:
         yield
     finally:

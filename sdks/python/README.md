@@ -30,7 +30,7 @@ def handle(input_data):
 
 | Environment Variable | Description |
 |----------------------|-------------|
-| `HANDLER_MODULE` | Python module containing the decorated function |
+| `HANDLER_MODULE` | Importable module containing the decorated function. A failed import or missing registration aborts startup. |
 | `EXECUTION_ID` | Default execution ID for one-shot mode |
 | `NANOFAAS_HANDLER_TIMEOUT` | Handler wait timeout in milliseconds (default `30000`) |
 | `NANOFAAS_MAX_CONCURRENT_HANDLERS` | Maximum physically active handlers (default `32`) |

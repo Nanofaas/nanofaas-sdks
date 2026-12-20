@@ -99,10 +99,23 @@ Python serializes plain handler output directly, including strings, numbers, boo
 and JSON null. Return a dictionary explicitly to expose a `result` field. A
 `HandlerResponse` carries a status and headers alongside the same JSON output.
 
-Handler selection by name is available in Java Spring, Go, JavaScript and Rust. Java Lite and Python register
-one handler per runtime. Python handlers can access envelope metadata through
-`nanofaas.sdk.context.get_metadata()`. Java Lite resolves `X-Trace-Id` before `TRACE_ID`
-for the handler.
+### Handler identity and context propagation
+
+| SDK | Where to read the execution and trace IDs | How to retain context |
+| --- | --- | --- |
+| Java and Java Lite | `FunctionContext.getExecutionId()` and `getTraceId()` | Both use SLF4J MDC. Copy the context when moving work to another thread and restore the previous context afterwards. |
+| Go | `nanofaas.ExecutionIDFromContext(ctx)` and `TraceIDFromContext(ctx)` | Pass the received `context.Context` through the call chain. Creating a new `context.Background()` loses both IDs. |
+| Python | `nanofaas.sdk.context.get_execution_id()` and `get_trace_id()` | Context variables follow asyncio tasks. Use `asyncio.to_thread` to propagate them to a worker thread. |
+| JavaScript | `ctx.executionId` and `ctx.traceId` | Pass the handler context to asynchronous work. |
+| Rust | `Context::execution_id()` and `Context::trace_id()` | Pass the context to helpers. Use its blocking-work helper to retain the tracing span. |
+| Bash via warm watchdog | `EXECUTION_ID` and `TRACE_ID` | Each invocation gets its own child environment. An absent trace ID is an empty string. |
+
+Handler selection by name is available in Java Spring, Go, JavaScript and Rust.
+Java Lite and Python register one handler per runtime. Python imports
+`HANDLER_MODULE` during startup and requires a registered handler before serving.
+Python handlers receive the `input` value directly. Read the other envelope fields
+with `nanofaas.sdk.context.get_metadata()` and `get_headers()`.
+Java Lite resolves `X-Trace-Id` before `TRACE_ID` for the handler.
 
 Rust exposes `/runtime/status` and `/runtime/executions/{executionId}` for qualified one-shot
 execution. Runtimes without these endpoints cannot provide the occupancy proof required by
