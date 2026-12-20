@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestInvokeSaturationPreservesReservations(t *testing.T) {
@@ -46,5 +47,47 @@ func assertNoRuntimeLeaks(t *testing.T, rt *Runtime) {
 	t.Helper()
 	if got := rt.limits.snapshot(); got.activeHandlers != 0 || got.inputBytes != 0 || got.outputBytes != 0 {
 		t.Fatalf("handler leak: %+v", got)
+	}
+}
+
+func TestHandlerReleasesCapacityBeforeResultHandoff(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		panicHandler bool
+	}{{"return", false}, {"panic", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			rt := newLimitedTestRuntime(RuntimeSettings{MaxConcurrentHandlers: 1})
+			rt.Register("next", func(context.Context, InvocationRequest) (any, error) { return "ok", nil })
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			result := make(chan handlerOutcome)
+			reservation := occupyHandler(t, rt, true)
+			go runHandler(ctx, func(context.Context, InvocationRequest) (any, error) {
+				if tc.panicHandler {
+					panic("expected")
+				}
+				return "done", nil
+			}, InvocationRequest{}, reservation, result)
+
+			// Keep the receiver blocked until another request has used the same slot.
+			deadline, stop := context.WithTimeout(ctx, 2*time.Second)
+			defer stop()
+			if err := rt.limits.waitForHandlers(deadline); err != nil {
+				t.Fatalf("handler still reserved before handoff: %v", err)
+			}
+			assertNoRuntimeLeaks(t, rt)
+			if rec := invokeRequest(rt, strings.NewReader(`{"input":null}`)); rec.Code != http.StatusOK {
+				t.Fatalf("next invocation status %d", rec.Code)
+			}
+			select {
+			case got := <-result:
+				if (got.err != nil) != tc.panicHandler || (!tc.panicHandler && got.output != "done") {
+					t.Fatalf("unexpected result: %+v", got)
+				}
+			case <-deadline.Done():
+				t.Fatal("missing handler result")
+			}
+			assertNoRuntimeLeaks(t, rt)
+		})
 	}
 }

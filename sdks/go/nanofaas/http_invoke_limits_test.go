@@ -185,16 +185,7 @@ func TestInvokeTracksInputUntilPhysicalHandlerCompletion(t *testing.T) {
 	}
 	close(release)
 	<-done
-	// The response can finish before the handler goroutine runs its deferred
-	// release. Observe physical completion before asserting drained accounting.
-	drainCtx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	if err := rt.limits.waitForHandlers(drainCtx); err != nil {
-		t.Fatalf("physical handler did not drain: %v", err)
-	}
-	if got := rt.limits.snapshot().inputBytes; got != 0 {
-		t.Fatalf("input bytes did not drain: %d", got)
-	}
+	assertNoRuntimeLeaks(t, rt)
 }
 
 type blockingResponseWriter struct {
