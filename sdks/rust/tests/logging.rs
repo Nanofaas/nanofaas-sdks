@@ -18,8 +18,10 @@ impl Write for Sink {
 
 #[test]
 fn shared_corpus_and_reserved_fields_use_canonical_json() {
-    let corpus: Value =
-        serde_json::from_str(include_str!("../../../runtime-contract/logging-corpus.json")).unwrap();
+    let corpus: Value = serde_json::from_str(include_str!(
+        "../../../runtime-contract/logging-corpus.json"
+    ))
+    .unwrap();
     for case in corpus["cases"].as_array().unwrap() {
         let buffer = Arc::new(Mutex::new(Vec::new()));
         let sink = Sink(buffer.clone());
@@ -127,4 +129,28 @@ fn text_diagnostics_preserve_identity_and_error_fields() {
     for value in ["text-exec", "text-trace", "connection refused", "503"] {
         assert!(line.contains(value), "missing {value}: {line}");
     }
+}
+
+#[test]
+fn application_fields_cannot_supply_missing_invocation_identity() {
+    let buffer = Arc::new(Mutex::new(Vec::new()));
+    let sink = Sink(buffer.clone());
+    let subscriber = tracing_subscriber::fmt()
+        .fmt_fields(JsonFields::default())
+        .event_format(LogFormatter::new("function-runtime", true))
+        .with_writer(move || sink.clone())
+        .finish();
+    tracing::subscriber::with_default(subscriber, || {
+        tracing::info!(execution_id = "custom", trace_id = "other", "application");
+        tracing::info!(target: "nanofaas::receipt", execution_id = "released", "receipt");
+    });
+    let logs = buffer.lock().unwrap();
+    let mut lines = serde_json::Deserializer::from_slice(&logs).into_iter::<Value>();
+    let app = lines.next().unwrap().unwrap();
+    assert!(app.get("executionId").is_none());
+    assert!(app.get("traceId").is_none());
+    assert_eq!(app["attributes"]["execution_id"], "custom");
+    assert_eq!(app["attributes"]["trace_id"], "other");
+    let receipt = lines.next().unwrap().unwrap();
+    assert_eq!(receipt["executionId"], "released");
 }

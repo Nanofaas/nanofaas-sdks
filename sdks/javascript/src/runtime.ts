@@ -147,13 +147,12 @@ function finitePositive(name: string, value: number, integer = false): number {
     return value;
 }
 
-function readEnvNumber(name: string, alias?: string): number | undefined {
-    const source = readEnvString(name) !== undefined || alias === undefined ? name : alias;
-    const raw = readEnvString(source);
+function readEnvNumber(name: string): number | undefined {
+    const raw = readEnvString(name);
     if (raw === undefined) return undefined;
     const value = Number(raw);
     // Name the variable: the option it feeds is not what the operator set.
-    if (Number.isNaN(value)) throw new Error(`Invalid ${source} value: ${raw}`);
+    if (Number.isNaN(value)) throw new Error(`Invalid ${name} value: ${raw}`);
     return value;
 }
 
@@ -180,11 +179,11 @@ function resolveOptions(options: RuntimeOptions): ResolvedRuntimeOptions {
         maxOutputBytes,
         bodyReadTimeoutMs: finitePositive(
             "bodyReadTimeoutMs",
-            options.bodyReadTimeoutMs ?? readEnvNumber("NANOFAAS_BODY_READ_TIMEOUT", "NANOFAAS_BODY_READ_TIMEOUT_MS") ?? DEFAULT_BODY_READ_TIMEOUT_MS,
+            options.bodyReadTimeoutMs ?? readEnvNumber("NANOFAAS_BODY_READ_TIMEOUT") ?? DEFAULT_BODY_READ_TIMEOUT_MS,
         ),
         shutdownTimeoutMs: finitePositive(
             "shutdownTimeoutMs",
-            options.shutdownTimeoutMs ?? readEnvNumber("NANOFAAS_SHUTDOWN_TIMEOUT", "NANOFAAS_SHUTDOWN_TIMEOUT_MS") ?? DEFAULT_SHUTDOWN_TIMEOUT_MS,
+            options.shutdownTimeoutMs ?? readEnvNumber("NANOFAAS_SHUTDOWN_TIMEOUT") ?? DEFAULT_SHUTDOWN_TIMEOUT_MS,
         ),
     };
     return resolved;

@@ -1075,3 +1075,11 @@ def test_immediate_handler_futures_never_stall(monkeypatch):
         importlib.reload(_app)
 
 
+
+
+@pytest.mark.parametrize("value", ["ok", 7, True, None, [1], {"result": 2}])
+def test_plain_output_is_serialized_verbatim_like_explicit_output(value):
+    plain = _app._build_success_response(value, "execution", False)
+    explicit = _app._build_success_response(HandlerResponse(output=value, status_code=200), "execution", False)
+    assert json.loads(plain.body) == value
+    assert plain.body == explicit.body

@@ -86,17 +86,20 @@ Run schema/mutation tests with `python -m pytest runtime-contract`; runtime test
 
 ### Deployment settings and observability
 
-`NANOFAAS_BODY_READ_TIMEOUT` accepts milliseconds
-across SDKs. The JVM SDKs also accept their established `_MS` names, which take precedence
-over the portable environment names. JavaScript accepts either, with the portable name taking
-precedence. Configure an explicit value when a deployment requires the same deadline across
-runtimes. For Java Lite, the builder takes precedence over `PORT` and over
-`NANOFAAS_SHUTDOWN_TIMEOUT_MS` (whose portable alias is `NANOFAAS_SHUTDOWN_TIMEOUT`).
+Use `NANOFAAS_BODY_READ_TIMEOUT` and `NANOFAAS_SHUTDOWN_TIMEOUT` in milliseconds.
+The JVM and JavaScript runtimes ignore names with an extra `_MS` suffix.
+The Spring body timeout property is `nanofaas.body.read.timeout`.
+Configure an explicit value when a deployment requires the same deadline across
+runtimes. For Java Lite, the builder takes precedence over `PORT` and
+`NANOFAAS_SHUTDOWN_TIMEOUT`.
 The defaults are port 8080 and a shutdown budget of five seconds. JavaScript runtime options
 take precedence over environment settings.
 
-Handler selection
-by name is available in Java Spring, Go, JavaScript and Rust. Java Lite and Python register
+Python serializes plain handler output directly, including strings, numbers, booleans
+and JSON null. Return a dictionary explicitly to expose a `result` field. A
+`HandlerResponse` carries a status and headers alongside the same JSON output.
+
+Handler selection by name is available in Java Spring, Go, JavaScript and Rust. Java Lite and Python register
 one handler per runtime. Python handlers can access envelope metadata through
 `nanofaas.sdk.context.get_metadata()`. Java Lite resolves `X-Trace-Id` before `TRACE_ID`
 for the handler.

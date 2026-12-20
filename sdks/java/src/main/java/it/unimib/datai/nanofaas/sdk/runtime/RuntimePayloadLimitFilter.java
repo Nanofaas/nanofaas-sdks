@@ -40,7 +40,7 @@ final class RuntimePayloadLimitFilter extends OncePerRequestFilter {
     @Autowired
     RuntimePayloadLimitFilter(
             @Value("${nanofaas.input.max-bytes:${NANOFAAS_MAX_INPUT_BYTES:1048576}}") int maxInputBytes,
-            @Value("${nanofaas.body.read.timeout-ms:${NANOFAAS_BODY_READ_TIMEOUT_MS:${NANOFAAS_BODY_READ_TIMEOUT:5000}}}") long bodyReadTimeoutMs) {
+            @Value("${nanofaas.body.read.timeout:${NANOFAAS_BODY_READ_TIMEOUT:5000}}") long bodyReadTimeoutMs) {
         if (maxInputBytes <= 0 || bodyReadTimeoutMs <= 0) {
             throw new IllegalArgumentException("max input bytes and body read timeout must be positive");
         }
@@ -97,6 +97,7 @@ final class RuntimePayloadLimitFilter extends OncePerRequestFilter {
     private static void reject(HttpServletResponse response, int status, byte[] error) throws IOException {
         response.setStatus(status);
         response.setContentType("application/json");
+        response.setContentLength(error.length);
         response.getOutputStream().write(error);
     }
 
@@ -184,9 +185,7 @@ final class RuntimePayloadLimitFilter extends OncePerRequestFilter {
         } catch (TimeoutException _) {
             read.cancel(true);
             reader.interrupt();
-            response.setStatus(408);
-            response.setContentType("application/json");
-            response.getOutputStream().write(READ_TIMEOUT);
+            reject(response, 408, READ_TIMEOUT);
             try { input.close(); } catch (IOException _) { /* best effort: unblocks the reader */ }
             return null;
         } catch (InterruptedException ex) {

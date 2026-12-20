@@ -135,3 +135,14 @@ for (const source of corpus.callbackSources as string[]) {
         }
     });
 }
+
+test("only portable timeout environment variables configure the runtime", async () => {
+    await withEnv({
+        NANOFAAS_BODY_READ_TIMEOUT: undefined,
+        NANOFAAS_SHUTDOWN_TIMEOUT: undefined,
+        NANOFAAS_BODY_READ_TIMEOUT_MS: "removed",
+        NANOFAAS_SHUTDOWN_TIMEOUT_MS: "removed",
+    }, async () => {
+        assert.doesNotThrow(() => createRuntime({ port: 0, handleSignals: false }));
+    });
+});

@@ -79,11 +79,11 @@ where
         record.insert("service".into(), json!(self.service));
         record.insert("logger".into(), json!(event.metadata().target()));
         record.insert("message".into(), message);
-        // Legacy runtime identity fields remain supported; an active invocation span is authoritative.
-        for (source, target) in [("execution_id", "executionId"), ("trace_id", "traceId")] {
-            if let Some(Value::String(value)) = fields.0.remove(source) {
-                if !value.is_empty() {
-                    record.insert(target.into(), json!(value));
+        // A release receipt can outlive the invocation span.
+        if event.metadata().target() == "nanofaas::receipt" {
+            if let Some(Value::String(id)) = fields.0.remove("execution_id") {
+                if !id.is_empty() {
+                    record.insert("executionId".into(), Value::String(id));
                 }
             }
         }
