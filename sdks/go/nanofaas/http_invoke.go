@@ -60,6 +60,11 @@ func (r *Runtime) handleInvoke(w http.ResponseWriter, req *http.Request) {
 	select {
 	case result := <-resultCh:
 		r.markHandlerDuration(time.Since(start).Seconds())
+		// Cancellation and delivery can become ready in the same select.
+		if ctx.Err() != nil {
+			r.handleInvokeTimeout(w, ctx)
+			return
+		}
 		r.handleInvokeResult(w, result.output, result.err, isColdStart, runtimeContext)
 	case <-ctx.Done():
 		r.markHandlerDuration(time.Since(start).Seconds())
@@ -76,8 +81,7 @@ type handlerOutcome struct {
 // permit when the handler really ends; the result is dropped if the caller stopped waiting.
 func runHandler(ctx context.Context, handler Handler, request InvocationRequest,
 	reservation *handlerReservation, resultCh chan<- handlerOutcome) {
-	defer reservation.release()
-	result := callHandler(ctx, handler, request)
+	result := callHandler(ctx, handler, request, reservation)
 	request = InvocationRequest{} // release the input before waiting for the caller
 	select {
 	case resultCh <- result:
@@ -85,7 +89,9 @@ func runHandler(ctx context.Context, handler Handler, request InvocationRequest,
 	}
 }
 
-func callHandler(ctx context.Context, handler Handler, request InvocationRequest) (result handlerOutcome) {
+func callHandler(ctx context.Context, handler Handler, request InvocationRequest, reservation *handlerReservation) (result handlerOutcome) {
+	// The handler owns its slot until it exits, independently of HTTP delivery.
+	defer reservation.release()
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			result.err = fmt.Errorf("handler panic: %v", recovered)
