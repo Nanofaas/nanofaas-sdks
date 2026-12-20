@@ -59,3 +59,8 @@ It clones **HEAD** into a temporary local repository, creates both tags there,
 installs by SHA, builds each generated function and checks the success and
 validation responses on loopback. Pass specific SDK IDs to narrow the run.
 No remote release or control plane is required.
+
+For the Rust cache regression, run `bash scripts/test-scaffolds.sh --rust-lock-switch`.
+It builds the same generated project twice with one Docker builder, first with
+serde_json 1.0.157 and then 1.0.154. Each build runs the generated preparation
+script and checks the lockfile and versioned crate inside the build stage.
