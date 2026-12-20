@@ -18,7 +18,9 @@ import org.springframework.context.support.GenericApplicationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-import java.io.InputStream;
+import okio.BufferedSource;
+import okio.Okio;
+
 import java.io.OutputStream;
 import java.net.Socket;
 import java.net.URI;
@@ -93,7 +95,7 @@ class SharedFailureWireCorpusTest {
         try (var app = new SpringApplicationBuilder(ContractApp.class)
                 .web(WebApplicationType.SERVLET)
                 .properties("server.port=0", "management.server.port=-1",
-                        "nanofaas.input.max-bytes=16384", "nanofaas.body.read.timeout-ms=150")
+                        "nanofaas.input.max-bytes=16384", "nanofaas.body.read.timeout=150")
                 .initializers((GenericApplicationContext context) ->
                         context.registerBean("contract", FunctionHandler.class, ContractApp::contract))
                 .run()) {
@@ -150,7 +152,7 @@ class SharedFailureWireCorpusTest {
                     "management.server.port", -1,
                     "nanofaas.handler.timeout-ms", config.path("handlerTimeoutMs").asLong(),
                     "nanofaas.output.max-bytes", config.path("maxOutputBytes").asInt(),
-                    "nanofaas.body.read.timeout-ms", config.path("bodyReadTimeoutMs").asLong()));
+                    "nanofaas.body.read.timeout", config.path("bodyReadTimeoutMs").asLong()));
             if (source.equals("env") || source.equals("both")) properties.put("CALLBACK_URL", destination);
             String header = source.equals("header") || source.equals("both") ? destination : null;
             ConfigurableApplicationContext app = new SpringApplicationBuilder(ContractApp.class)
@@ -263,27 +265,19 @@ class SharedFailureWireCorpusTest {
                     + (callbackHeader == null ? "" : "X-Callback-Url: " + callbackHeader + "\r\n") + "\r\n{";
             out.write(head.getBytes(StandardCharsets.US_ASCII));
             out.flush();
-            InputStream in = socket.getInputStream();
-            String raw = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-            String statusLine = raw.substring(0, raw.indexOf("\r\n"));
-            String payload = raw.substring(raw.indexOf("\r\n\r\n") + 4);
-            if (raw.toLowerCase(java.util.Locale.ROOT).contains("transfer-encoding: chunked")) {
-                payload = dechunk(payload);
+            // Tomcat can reset a stalled upload after sending the complete error.
+            // Read the HTTP frame and fail on any truncation, without waiting for TCP EOF.
+            BufferedSource in = Okio.buffer(Okio.source(socket.getInputStream()));
+            String status = in.readUtf8LineStrict().split(" ")[1];
+            int length = -1;
+            for (String line; !(line = in.readUtf8LineStrict()).isEmpty();) {
+                String[] header = line.split(":", 2);
+                if (header[0].equalsIgnoreCase("Content-Length")) {
+                    length = Integer.parseInt(header[1].trim());
+                }
             }
-            return new String[] {statusLine.split(" ")[1], payload};
+            assertTrue(length > 0, "missing error body length");
+            return new String[] {status, in.readUtf8(length)};
         }
-    }
-
-    private static String dechunk(String chunked) {
-        StringBuilder out = new StringBuilder();
-        int index = 0;
-        while (index < chunked.length()) {
-            int lineEnd = chunked.indexOf("\r\n", index);
-            int size = Integer.parseInt(chunked.substring(index, lineEnd).trim(), 16);
-            if (size == 0) break;
-            out.append(chunked, lineEnd + 2, lineEnd + 2 + size);
-            index = lineEnd + 2 + size + 2;
-        }
-        return out.toString();
     }
 }

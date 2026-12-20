@@ -27,6 +27,7 @@ class RuntimePayloadLimitFilterTest {
         filter.doFilter(request, response, (req, res) -> controllerCalled.set(true));
 
         assertEquals(413, response.getStatus());
+        assertEquals(response.getContentAsByteArray().length, response.getContentLength());
         assertFalse(controllerCalled.get());
         assertEquals("RUNTIME_INPUT_TOO_LARGE",
                 tools.jackson.databind.json.JsonMapper.builder().build()

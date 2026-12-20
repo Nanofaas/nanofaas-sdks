@@ -39,13 +39,8 @@ final class RuntimeLimits {
                 setting("nanofaas.handler.max.concurrent", "NANOFAAS_MAX_CONCURRENT_HANDLERS", DEFAULT_HANDLERS),
                 setting("nanofaas.input.max.bytes", "NANOFAAS_MAX_INPUT_BYTES", DEFAULT_INPUT_BYTES),
                 setting("nanofaas.output.max.bytes", "NANOFAAS_MAX_OUTPUT_BYTES", DEFAULT_OUTPUT_BYTES),
-                setting("nanofaas.body.read.timeout.ms", durationEnv("NANOFAAS_BODY_READ_TIMEOUT"), DEFAULT_BODY_READ_TIMEOUT_MS),
-                setting("nanofaas.shutdown.timeout.ms", durationEnv("NANOFAAS_SHUTDOWN_TIMEOUT"), DEFAULT_SHUTDOWN_TIMEOUT_MS));
-    }
-
-    private static String durationEnv(String portableName) {
-        String legacyName = portableName + "_MS";
-        return System.getenv(legacyName) == null ? portableName : legacyName;
+                setting("nanofaas.body.read.timeout.ms", "NANOFAAS_BODY_READ_TIMEOUT", DEFAULT_BODY_READ_TIMEOUT_MS),
+                setting("nanofaas.shutdown.timeout.ms", "NANOFAAS_SHUTDOWN_TIMEOUT", DEFAULT_SHUTDOWN_TIMEOUT_MS));
     }
 
     synchronized Reservation tryReserveHandler() {

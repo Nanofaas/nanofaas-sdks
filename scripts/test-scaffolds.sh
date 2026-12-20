@@ -36,6 +36,11 @@ grep -qx 'local edit' families/greet/tests/local
 test -f families/greet/python/handler.py
 test -f families/greet/rust/src/main.rs
 
+switch_lock=false
+if [[ $# == 1 && $1 == --rust-lock-switch ]]; then
+    switch_lock=true
+    set -- rust
+fi
 if [[ $# == 0 ]]; then set -- java java-lite python javascript go bash rust; fi
 for sdk in "$@"; do
     echo "=== $sdk ==="
@@ -49,7 +54,27 @@ for sdk in "$@"; do
         export GIT_CONFIG_VALUE_0=https://github.com/Nanofaas/nanofaas-sdks
         export GOPRIVATE=github.com/Nanofaas/nanofaas-sdks GOMODCACHE="$tmp/go-modules"
     fi
-    ./prepare.sh
+    if $switch_lock; then
+        # Same Dockerfile, path and builder. Downgrade after warming the cache.
+        cargo generate-lockfile
+        for json_version in 1.0.157 1.0.154; do
+            cargo update -p serde_json --precise "$json_version"
+            cp Cargo.lock "$tmp/expected.lock"
+            ./prepare.sh
+            image="nanofaas-lock-check:$(basename "$tmp" | tr '[:upper:]' '[:lower:]')"
+            docker build --target build -t "$image" .
+            docker run --rm --network none "$image" cat /src/Cargo.lock | cmp "$tmp/expected.lock" -
+            docker run --rm --network none "$image" \
+                cat "/src/.nanofaas/crates/serde_json-$json_version/Cargo.toml" > "$tmp/vendor.toml"
+            grep -Fxq "version = \"$json_version\"" "$tmp/vendor.toml"
+            cmp "$tmp/expected.lock" Cargo.lock
+            echo "PASS builder serde_json $json_version"
+        done
+        docker image rm "$image" >/dev/null
+        image=
+    else
+        ./prepare.sh
+    fi
     case "$sdk" in
         java) ./gradlew test bootJar ;;
         java-lite) ./gradlew test installDist ;;

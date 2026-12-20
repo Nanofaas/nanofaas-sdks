@@ -697,6 +697,8 @@ def test_lifespan_shutdown_drains_cooperative_async_handler(monkeypatch):
             cancelled.set()
             raise
 
+    monkeypatch.setattr(decorator, "_registered_handler", cooperative_handler)
+
     async def run_and_stop():
         async with runtime.lifespan(runtime.app):
             runtime._runtime_work.start_handler(cooperative_handler, None)
@@ -1075,3 +1077,28 @@ def test_immediate_handler_futures_never_stall(monkeypatch):
         importlib.reload(_app)
 
 
+
+
+@pytest.mark.parametrize("value", ["ok", 7, True, None, [1], {"result": 2}])
+def test_plain_output_is_serialized_verbatim_like_explicit_output(value):
+    plain = _app._build_success_response(value, "execution", False)
+    explicit = _app._build_success_response(HandlerResponse(output=value, status_code=200), "execution", False)
+    assert json.loads(plain.body) == value
+    assert plain.body == explicit.body
+
+
+@pytest.mark.parametrize(("module", "error"), [
+    ("nanofaas_missing_handler_module", ModuleNotFoundError),
+    ("json", RuntimeError),
+    (None, RuntimeError),
+])
+def test_lifespan_rejects_missing_handler_before_readiness(monkeypatch, module, error):
+    monkeypatch.setattr(_app, "HANDLER_MODULE", module)
+    monkeypatch.setattr(decorator, "_registered_handler", None)
+
+    async def start():
+        async with _app.lifespan(_app.app):
+            pytest.fail("unconfigured runtime accepted requests")
+
+    with pytest.raises(error):
+        asyncio.run(start())

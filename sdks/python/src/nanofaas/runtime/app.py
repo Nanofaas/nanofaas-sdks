@@ -80,8 +80,8 @@ async def lifespan(app: FastAPI):
 
     Imports the module identified by ``HANDLER_MODULE`` and verifies that it
     registered a handler via :func:`~nanofaas.sdk.decorator.nanofaas_function`.
-    Logs a warning if no handler was found (via :func:`~nanofaas.sdk.decorator.get_registered_handler`);
-    logs an error (with traceback) if the module import or any initialization fails.
+    Import or initialization errors abort startup. Embedded callers may
+    register a handler before entering the lifespan.
 
     :param app: The FastAPI application instance (required by the lifespan
         protocol but unused directly).
@@ -91,17 +91,13 @@ async def lifespan(app: FastAPI):
     """
     sdk_logging.configure_logging(force=False)
     if HANDLER_MODULE:
-        try:
-            logger.info(f"Loading handler module: {HANDLER_MODULE}")
-            importlib.import_module(HANDLER_MODULE)
-            if not decorator.get_registered_handler():
-                logger.warning(
-                    f"Module {HANDLER_MODULE} loaded but no function decorated with @nanofaas_function"
-                )
-            else:
-                logger.info("Successfully registered handler")
-        except Exception as e:
-            logger.exception(f"Failed to load handler module {HANDLER_MODULE}: {e}")
+        logger.info("Loading handler module %s", HANDLER_MODULE)
+        importlib.import_module(HANDLER_MODULE)
+    if decorator.get_registered_handler() is None:
+        raise RuntimeError(
+            "No handler registered. Set HANDLER_MODULE to a module containing "
+            "a function decorated with @nanofaas_function."
+        )
     try:
         yield
     finally:
@@ -718,9 +714,7 @@ def _build_success_response(output, execution_id, is_cold_start) -> JSONResponse
     response_status = 200
     response_headers = _build_cold_start_headers(is_cold_start)
     response_body = output
-    envelope = isinstance(output, HandlerResponse)
-
-    if envelope:
+    if isinstance(output, HandlerResponse):
         if not (200 <= output.status_code <= 599):
             return _invalid_status_response(output, execution_id)
         response_status = output.status_code
@@ -745,12 +739,7 @@ def _build_success_response(output, execution_id, is_cold_start) -> JSONResponse
 
     return JSONResponse(
         status_code=response_status,
-        # ponytail: the envelope path emits output verbatim so Java and Python agree on
-        # the wire; the plain path keeps today's {"result": ...} wrapping untouched for
-        # backward compatibility.
-        content=response_body
-        if envelope or isinstance(response_body, (dict, list))
-        else {"result": response_body},
+        content=response_body,
         headers=response_headers,
     )
 
