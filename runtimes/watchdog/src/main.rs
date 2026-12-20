@@ -1529,6 +1529,8 @@ print("null")
     fn combined_image_runs_as_a_warm_http_proxy() {
         let dockerfile = include_str!("../Dockerfile.combined");
 
+        assert!(dockerfile.contains("COPY --chmod=0644 app.jar app.jar"));
+        assert!(!dockerfile.contains("RUN ./gradlew"));
         assert!(dockerfile.contains("ENV WARM=true"));
         assert!(dockerfile.contains("ENV EXECUTION_MODE=HTTP"));
         assert!(dockerfile.contains("ENV RUNTIME_URL=http://127.0.0.1:8081/invoke"));

@@ -1,34 +1,17 @@
-# Combined image: Rust watchdog + Java warm-echo service
-#
-# Usage:
-#   docker build -f runtimes/watchdog/Dockerfile.combined -t nanofaas/java-warm-echo:watchdog .
-
-# Stage 1: Build Rust watchdog
+# From nanofaas-functions/services/java/warm-echo run ./gradlew bootJar.
+# WARM_ECHO_JAR=/absolute/path/to/build/libs/app.jar bash runtimes/watchdog/build.sh --combined
 FROM rust:1.100-alpine AS watchdog-builder
-
 RUN apk add --no-cache musl-dev
-
 WORKDIR /build
-COPY runtimes/watchdog/Cargo.toml runtimes/watchdog/Cargo.lock* ./
-COPY runtimes/watchdog/src ./src
+COPY Cargo.toml Cargo.lock ./
+COPY src ./src
+RUN target="$(uname -m)-unknown-linux-musl" && \
+    RUSTFLAGS='-C target-feature=+crt-static' cargo build --locked --release --target "$target" && \
+    cp "target/$target/release/nanofaas-watchdog" /watchdog
 
-RUN cargo build --release
-
-# Stage 2: Build Java warm-echo service
-FROM eclipse-temurin:25-jdk-alpine AS java-builder
-
-WORKDIR /build
-# Root settings consume the included plugin and shared platform libraries.
-COPY . .
-
-RUN ./gradlew :services:java:warm-echo:bootJar --no-daemon
-
-# Stage 3: jlink a minimal runtime + fetch tini, both glibc (matching the final distroless base) —
-# NOT the alpine/musl java-builder above, whose binaries wouldn't be ABI-compatible here.
 FROM eclipse-temurin:25-jdk AS jre-builder
-
 WORKDIR /tmp/build
-COPY --from=java-builder /build/services/java/warm-echo/build/libs/app.jar app.jar
+COPY --chmod=0644 app.jar app.jar
 RUN jar xf app.jar BOOT-INF/lib BOOT-INF/classes && \
     jdeps --ignore-missing-deps --multi-release 25 --recursive \
       --print-module-deps --class-path 'BOOT-INF/lib/*' \
@@ -38,7 +21,6 @@ RUN jar xf app.jar BOOT-INF/lib BOOT-INF/classes && \
       --output /jre
 RUN apt-get update && apt-get install -y --no-install-recommends tini && rm -rf /var/lib/apt/lists/*
 
-# Stage 4: Final minimal image
 FROM gcr.io/distroless/base-debian13:nonroot
 
 # The :nonroot tag already runs as UID 65532; make it explicit so the intent survives tooling
@@ -47,7 +29,7 @@ USER 65532
 WORKDIR /app
 
 # Copy watchdog binary
-COPY --from=watchdog-builder /build/target/release/nanofaas-watchdog /usr/local/bin/watchdog
+COPY --from=watchdog-builder /watchdog /usr/local/bin/watchdog
 
 # Copy the jlinked JRE and tini (distroless has no package manager to install either)
 COPY --from=jre-builder --chown=nonroot:nonroot /jre /opt/jre
@@ -61,6 +43,8 @@ ENV WARM=true
 ENV EXECUTION_MODE=HTTP
 ENV RUNTIME_URL=http://127.0.0.1:8081/invoke
 ENV WATCHDOG_CMD="/opt/jre/bin/java -jar /app/app.jar"
+# Allow a cold JVM to start on a busy builder independently of the invocation deadline.
+ENV READY_TIMEOUT_MS=30000
 ENV TIMEOUT_MS=30000
 
 EXPOSE 8080

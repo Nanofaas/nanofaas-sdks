@@ -202,36 +202,29 @@ build_local_musl() {
 }
 
 # Build combined image (watchdog + Java runtime)
-build_combined() {
+build_combined() (
     local runtime="$1"
     local push_flag="$2"
-
-    log_info "Building combined image with $runtime..."
-
-    local full_image="${IMAGE_NAME}:${IMAGE_TAG}-combined"
-    if [[ -n "$REGISTRY" ]]; then
-        full_image="${REGISTRY}/${full_image}"
+    local full_image="${REGISTRY:+${REGISTRY}/}${IMAGE_NAME}:${IMAGE_TAG}-combined"
+    if [[ ! -s "${WARM_ECHO_JAR:-}" ]]; then
+        log_error "Set WARM_ECHO_JAR to the absolute path of the warm-echo bootJar from nanofaas-functions"
+        return 1
     fi
 
-    local build_args=(
-        "build"
-        "-t" "$full_image"
-        "-f" "Dockerfile.combined"
-        ".."
-    )
-
+    # Limit the build context to the runtime sources and the selected artifact.
+    local context
+    context="$(mktemp -d)"
+    trap 'rm -rf "$context"' EXIT
+    cp Cargo.toml Cargo.lock Dockerfile.combined "$context/"
+    cp -R src "$context/"
+    cp "$WARM_ECHO_JAR" "$context/app.jar"
+    local build_args=(build -t "$full_image" -f "$context/Dockerfile.combined")
     if [[ "$push_flag" == "true" ]]; then
-        build_args+=("--push")
+        build_args+=(--push)
     fi
-
-    if [[ "$runtime" == "container" ]]; then
-        container "${build_args[@]}"
-    else
-        docker "${build_args[@]}"
-    fi
-
+    "$runtime" "${build_args[@]}" "$context"
     log_info "Built: $full_image"
-}
+)
 
 # Print usage
 usage() {
@@ -251,6 +244,7 @@ Options:
     --help          Show this help message
 
 Environment Variables:
+    WARM_ECHO_JAR   Absolute path to the catalog warm-echo bootJar (required for --combined)
     IMAGE_NAME      Image name (default: nanofaas/watchdog)
     IMAGE_TAG       Image tag (default: latest)
     REGISTRY        Registry prefix (default: none)

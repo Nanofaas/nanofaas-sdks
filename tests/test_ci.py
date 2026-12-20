@@ -48,7 +48,12 @@ class SelectionTest(unittest.TestCase):
         self.assertNotIn(":sdk-java:check", tasks)
         self.assertEqual(smoke, ["bash", "scripts/test-scaffolds.sh", "java-lite"])
         self.assertEqual(ci.commands(set(ci.ENTRIES)), [
-            ["./gradlew", "check"], ["bash", "scripts/test-scaffolds.sh"]])
+            ["./gradlew", "check"],
+            ["bash", "runtimes/watchdog/test-local.sh"],
+            ["bash", "scripts/test-scaffolds.sh"]])
+        watchdog = ["bash", "runtimes/watchdog/test-local.sh"]
+        self.assertIn(watchdog, ci.commands(ci.select(["runtimes/watchdog/src/main.rs"])))
+        self.assertNotIn(watchdog, ci.commands({"rust"}))
 
     def test_tag(self):
         workflow = Path(".github/workflows/ci.yml").read_text()

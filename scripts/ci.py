@@ -36,12 +36,19 @@ def commands(selected):
     if not selected:
         return []
     if selected == set(ENTRIES):
-        return [["./gradlew", "check"], ["bash", "scripts/test-scaffolds.sh"]]
-    tasks = ["testCatalog", "testGenerator", "testContracts"]
-    if selected & {"java", "java-lite"}:
-        tasks += [":handler-api:check", ":invocation-api:check", ":logging-runtime:check"]
-    tasks.extend(TASKS[sdk] for sdk in sorted(selected))
-    return [["./gradlew", *tasks], ["bash", "scripts/test-scaffolds.sh", *sorted(selected)]]
+        tasks = ["check"]
+        smoke = []
+    else:
+        tasks = ["testCatalog", "testGenerator", "testContracts"]
+        if selected & {"java", "java-lite"}:
+            tasks += [":handler-api:check", ":invocation-api:check", ":logging-runtime:check"]
+        tasks.extend(TASKS[sdk] for sdk in sorted(selected))
+        smoke = sorted(selected)
+    steps = [["./gradlew", *tasks]]
+    if "bash" in selected:
+        steps.append(["bash", "runtimes/watchdog/test-local.sh"])
+    steps.append(["bash", "scripts/test-scaffolds.sh", *smoke])
+    return steps
 
 
 def changed_paths(base, cwd=ROOT):

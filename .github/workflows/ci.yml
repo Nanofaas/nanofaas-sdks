@@ -48,6 +48,13 @@ jobs:
           python-version: '3.12'
       - run: rustup default stable
         if: *verify
+      - name: Ensure watchdog integration tools are available
+        if: *verify
+        run: |
+          if ! command -v jq >/dev/null || ! command -v nc >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y jq netcat-openbsd
+          fi
       - name: Verify selected SDKs and invoke generated functions
         if: *verify
         id: verify
