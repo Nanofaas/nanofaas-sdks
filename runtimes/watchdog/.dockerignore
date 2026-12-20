@@ -1,6 +1,5 @@
 # Build context of Dockerfile, Dockerfile.simple and tests/Dockerfile.test (test.sh), all from this
-# directory: they copy only these. Dockerfile.combined builds from the repository root, where the
-# root .dockerignore applies.
+# directory. The combined build stages its own temporary context.
 *
 !Cargo.toml
 !Cargo.lock
