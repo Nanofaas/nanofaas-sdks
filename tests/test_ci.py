@@ -58,7 +58,8 @@ class SelectionTest(unittest.TestCase):
     def test_tag(self):
         workflow = Path(".github/workflows/ci.yml").read_text()
         self.assertIn("steps.scope.outputs.base", workflow)
-        self.assertIn("tags: ['v*', 'sdks/go/v*']", workflow)
+        self.assertNotIn("tags:", workflow)
+        self.assertIn("branches: [main]", workflow)
         self.assertIn("python3 -m scripts.ci", workflow)
         self.assertNotIn("contents: write", workflow)
         self.assertNotIn("docker push", workflow)

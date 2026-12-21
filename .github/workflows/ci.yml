@@ -4,7 +4,6 @@ on:
   pull_request:
   push:
     branches: [main]
-    tags: ['v*', 'sdks/go/v*']
 permissions:
   contents: read
 concurrency:
