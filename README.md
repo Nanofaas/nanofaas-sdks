@@ -72,3 +72,35 @@ For the Rust cache regression, run `bash scripts/test-scaffolds.sh --rust-lock-s
 It builds the same generated project twice with one Docker builder, first with
 serde_json 1.0.157 and then 1.0.154. Each build runs the generated preparation
 script and checks the lockfile and versioned crate inside the build stage.
+
+## Release the SDK catalog and Go module
+
+The SDK workflow runs for pull requests and pushes to `main`. Neither release
+tag starts another build. Release from the official GitHub checkout using Git,
+Python 3.12+ and a GitHub CLI login with read access to Actions.
+
+1. Merge the version update. Wait for the SDK catalog workflow on `main`.
+2. Check out the exact commit and inspect the preview. The version comes from
+   the committed `catalog.yaml`. Use the full 40-character commit ID.
+
+   ```sh
+   git fetch origin main
+   git switch --detach origin/main
+   sha=$(git rev-parse HEAD)
+   python3 -m scripts.release X.Y.Z "$sha"
+   ```
+
+3. After reviewing the version and commit, explicitly publish both tags.
+
+   ```sh
+   python3 -m scripts.release X.Y.Z "$sha" --push
+   ```
+
+The command checks the official `origin` push URL, the latest `ci.yml` push
+run for this SHA on `main`, the current remote branch tip and both remote
+tag names. It creates `vX.Y.Z` and `sdks/go/vX.Y.Z` directly from the SHA
+with one atomic Git push and verifies both remote refs. It never replaces
+existing tags or updates local tags. A server without atomic push support
+fails the release. If verification fails after the push, inspect both refs
+before retrying. This is a local release procedure, so protect both tag
+patterns on GitHub to restrict direct pushes.
