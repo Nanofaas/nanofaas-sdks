@@ -52,6 +52,14 @@ produce a local file URI and pin HEAD. Commit SDK changes before generation.
 A fork must provide templates with its own native dependency coordinates.
 Inspect third-party files before running any generated build or script.
 
+## Upgrading to 0.25.0
+
+Use `NANOFAAS_BODY_READ_TIMEOUT` and `NANOFAAS_SHUTDOWN_TIMEOUT` in
+milliseconds. Remove environment aliases ending in `_MS`. Spring applications
+should use `nanofaas.body.read.timeout` for the request body timeout.
+Python applications must register a handler during module import or startup
+fails. Regenerate the consumer lockfiles from the new SDK and Go tags together.
+
 ## Verify the release candidate locally
 
 Run `bash scripts/test-scaffolds.sh` with Docker, jq and the toolchains above.
