@@ -282,6 +282,7 @@ process.stdin.on('end', () => {
 | `RUNTIME_URL` | No | `http://127.0.0.1:8080/invoke` (one-shot) / `http://127.0.0.1:8081/invoke` (warm) | HTTP invoke endpoint (HTTP mode) |
 | `HEALTH_URL` | No | derived from RUNTIME_URL | HTTP health endpoint |
 | `READY_TIMEOUT_MS` | No | 10000 | Max startup wait time |
+| `NANOFAAS_SHUTDOWN_TIMEOUT` | No | 5000 | Milliseconds a running STDIO or FILE call may take to finish after `SIGTERM` in warm mode |
 | `INPUT_FILE` | No | `/tmp/input.json` | Input file (FILE mode) |
 | `OUTPUT_FILE` | No | `/tmp/output.json` | Output file (FILE mode) |
 | `INVOCATION_PAYLOAD` | No | `null` | JSON payload (one-shot only) |
