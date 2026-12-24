@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -243,7 +244,64 @@ class NanofaasRuntimeOwnershipTest {
     }
 
     @Test
-    void stopCancelsAnActiveHandlerAndWaitsForItsPhysicalExit() throws Exception {
+    void stopDeliversTheAnswerOfACallInFlightAndRefusesNewOnes() throws Exception {
+        int port = availablePort();
+        CountDownLatch handlerStarted = new CountDownLatch(1);
+        CountDownLatch releaseHandler = new CountDownLatch(1);
+        NanofaasRuntime runtime = NanofaasRuntime.builder()
+                .handler(request -> {
+                    handlerStarted.countDown();
+                    try {
+                        releaseHandler.await();
+                    } catch (InterruptedException _) {
+                        return Map.of("cancelled", true);
+                    }
+                    return Map.of("ok", true);
+                })
+                .functionName("drain-test")
+                .port(port)
+                .build();
+        Thread startThread = Thread.ofPlatform().start(runtime::start);
+
+        try (HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(1))
+                .build()) {
+            awaitHealth(client, port);
+            HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/invoke"))
+                    .header("Content-Type", "application/json")
+                    .header("X-Execution-Id", "in-flight")
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"input\":{}}"))
+                    .build();
+            CompletableFuture<HttpResponse<String>> invocation =
+                    client.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+            assertTrue(handlerStarted.await(2, TimeUnit.SECONDS));
+
+            Thread stopThread = Thread.ofPlatform().start(runtime::stop);
+            await().atMost(2, TimeUnit.SECONDS).until(() -> !acceptsConnections(port));
+            releaseHandler.countDown();
+
+            HttpResponse<String> answer = invocation.get(2, TimeUnit.SECONDS);
+            assertEquals(200, answer.statusCode());
+            assertEquals("{\"ok\":true}", answer.body());
+            stopThread.join(TimeUnit.SECONDS.toMillis(2));
+            assertFalse(stopThread.isAlive(), "stop must return once the last call is answered");
+        } finally {
+            releaseHandler.countDown();
+            runtime.stop();
+            startThread.join(TimeUnit.SECONDS.toMillis(2));
+        }
+    }
+
+    private static boolean acceptsConnections(int port) {
+        try (Socket ignored = new Socket("127.0.0.1", port)) {
+            return true;
+        } catch (IOException _) {
+            return false;
+        }
+    }
+
+    @Test
+    void stopCancelsAHandlerStillActiveAtTheDeadline() throws Exception {
         int port = availablePort();
         CountDownLatch handlerStarted = new CountDownLatch(1);
         CountDownLatch handlerInterrupted = new CountDownLatch(1);
@@ -260,6 +318,7 @@ class NanofaasRuntimeOwnershipTest {
                     return Map.of("ok", true);
                 })
                 .functionName("active-handler-test")
+                .shutdownTimeout(Duration.ofMillis(300))
                 .port(port)
                 .build();
         Thread startThread = Thread.ofPlatform().start(runtime::start);

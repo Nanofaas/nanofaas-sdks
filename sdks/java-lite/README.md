@@ -3,6 +3,12 @@
 
 Set `NANOFAAS_LOG_FORMAT=json` to emit the shared [logging contract](../runtime-contract/logging-schema.json); `NANOFAAS_LOG_SERVICE` selects the service name. Default text logging remains available. Invocation IDs are scoped across handler threads. Spring hosts may retain their own `logging.config`; an explicit host configuration takes precedence. The shared configuration can also be selected with `LOGGING_CONFIG=classpath:nanofaas-logback.xml`. No SDK sends logs directly to Loki.
 
+## Shutdown
+
+On `SIGTERM` the runtime closes its listener and refuses new calls. Calls in flight finish and get
+their answer within `NANOFAAS_SHUTDOWN_TIMEOUT` (5000 ms by default), as in the Java, Go, Python and
+JavaScript runtimes. A handler still running at the deadline is cancelled and its connection closed.
+
 ## Completion
 
 The runtime answers `POST /invoke` only in the HTTP response and never posts a completion
