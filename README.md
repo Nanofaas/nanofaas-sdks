@@ -52,6 +52,14 @@ produce a local file URI and pin HEAD. Commit SDK changes before generation.
 A fork must provide templates with its own native dependency coordinates.
 Inspect third-party files before running any generated build or script.
 
+## Upgrading to 0.25.1
+
+No code change is needed. When a Java Lite function stops, it now answers the
+calls in flight. A warm STDIO or FILE call gets time to finish, then its process
+group is ended. Both wait for `NANOFAAS_SHUTDOWN_TIMEOUT` milliseconds, 5000 by
+default. Raise it for longer calls, and keep the container's stop grace period
+above it. Regenerate the consumer lockfiles from the new SDK and Go tags together.
+
 ## Upgrading to 0.25.0
 
 Use `NANOFAAS_BODY_READ_TIMEOUT` and `NANOFAAS_SHUTDOWN_TIMEOUT` in
