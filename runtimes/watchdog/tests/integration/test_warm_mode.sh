@@ -187,6 +187,45 @@ test_warm_http_sigterm_stops_runtime() {
     cleanup_warm_test
 }
 
+test_warm_sigterm_ends_a_running_child() {
+    local mode="$1"
+    start_test "warm_sigterm_ends_a_running_$mode"
+
+    RUNTIME_PID_FILE=$(mktemp)
+    WARM=true \
+    WARM_PORT="$WATCHDOG_PORT" \
+    EXECUTION_MODE="$mode" \
+    TIMEOUT_MS=30000 \
+    NANOFAAS_SHUTDOWN_TIMEOUT=300 \
+    WATCHDOG_CMD="sh -c 'echo \$\$ > $RUNTIME_PID_FILE; sleep 20'" \
+    $WATCHDOG_BIN >/dev/null 2>&1 &
+    WATCHDOG_PID=$!
+    wait_for_port "$WATCHDOG_PORT"
+    curl -s -o /dev/null -X POST "http://127.0.0.1:$WATCHDOG_PORT/invoke" \
+        -H "Content-Type: application/json" \
+        -H "X-Execution-Id: exec-warm-stop" \
+        -d '{"input":"hello"}' &
+    local call=$! child="" attempts=50
+    while [ -z "$child" ] && [ "$attempts" -gt 0 ]; do
+        sleep 0.1
+        child=$(cat "$RUNTIME_PID_FILE")
+        attempts=$((attempts - 1))
+    done
+    kill -TERM "$WATCHDOG_PID"
+
+    if ! wait_for_watchdog_exit; then
+        fail_test "watchdog waited for its child after SIGTERM"
+        kill -KILL "$WATCHDOG_PID" "-$child" 2>/dev/null || true
+    elif kill -0 "$child" 2>/dev/null; then
+        fail_test "child stayed alive after watchdog SIGTERM"
+        kill -KILL "-$child" 2>/dev/null || true
+    else
+        assert_equals "$WATCHDOG_EXIT_CODE" "0" "watchdog exits cleanly on SIGTERM"
+    fi
+    wait "$call" 2>/dev/null || true
+    cleanup_warm_test
+}
+
 test_warm_ignores_callback_url() {
     start_test "warm_ignores_callback_url"
 
@@ -228,6 +267,8 @@ run_warm_tests() {
     test_warm_ignores_callback_url
     test_warm_http_runtime_death_exits_watchdog
     test_warm_http_sigterm_stops_runtime
+    test_warm_sigterm_ends_a_running_child STDIO
+    test_warm_sigterm_ends_a_running_child FILE
 
     echo ""
     echo "WARM Tests: $TESTS_PASSED passed, $TESTS_FAILED failed"

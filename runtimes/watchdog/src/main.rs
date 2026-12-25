@@ -21,16 +21,16 @@ use nix::sys::signal::{self, Signal};
 use nix::unistd::Pid;
 use serde::Serialize;
 use std::env;
-use std::future::IntoFuture;
+use std::future::{Future, IntoFuture};
 use std::path::Path;
 use std::process::ExitCode;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 use tokio::fs;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::{Child, Command};
-use tokio::sync::{oneshot, Mutex};
-use tokio::time::{timeout, Instant};
+use tokio::sync::{oneshot, watch, Mutex};
+use tokio::time::{sleep_until, timeout, Instant};
 use tracing::{debug, error, info, warn};
 
 use prometheus_client::encoding::text::encode;
@@ -351,6 +351,20 @@ impl WatchdogMetrics {
 // Process Management
 // ============================================================================
 
+/// Set once the shutdown budget is spent, so that no child outlives the watchdog.
+static STOPPED: LazyLock<watch::Sender<bool>> = LazyLock::new(|| watch::channel(false).0);
+
+/// Wait for `work` until its deadline or until the shutdown budget is spent.
+async fn while_running<T>(deadline: Instant, work: impl Future<Output = T>) -> Result<T, String> {
+    let mut stopped = STOPPED.subscribe();
+    tokio::select! {
+        biased;
+        result = work => Ok(result),
+        () = sleep_until(deadline) => Err("Process timed out".to_string()),
+        _ = stopped.wait_for(|stopped| *stopped) => Err("Runtime is stopping".to_string()),
+    }
+}
+
 async fn terminate_process_group(child: &mut Child) {
     let Some(pid) = child.id() else {
         return;
@@ -516,14 +530,14 @@ async fn run_stdio_warm(
         tokio::try_join!(write_input, wait, read_pipe(stdout), read_pipe(stderr))
     };
     // No spawned I/O tasks: dropping the timed-out exchange closes all pipes.
-    let (_, status, stdout, stderr) = match tokio::time::timeout_at(deadline, exchange).await {
+    let (_, status, stdout, stderr) = match while_running(deadline, exchange).await {
         Ok(Ok(output)) => output,
         failure => {
             let _ = signal::killpg(process_group, Signal::SIGKILL);
             let _ = child.wait().await;
             return Err(match failure {
                 Ok(Err(error)) => error,
-                Err(_) => "Process timed out".to_string(),
+                Err(interrupted) => interrupted,
                 Ok(Ok(_)) => unreachable!(),
             });
         }
@@ -578,11 +592,12 @@ async fn run_file_warm(
         .map_err(|e| format!("Failed to spawn process: {}", e))?;
 
     // Wait for process with timeout
-    let status = match timeout(Duration::from_millis(config.timeout_ms), child.wait()).await {
+    let deadline = Instant::now() + Duration::from_millis(config.timeout_ms);
+    let status = match while_running(deadline, child.wait()).await {
         Ok(status) => status.map_err(|e| format!("Process error: {e}"))?,
-        Err(_) => {
+        Err(interrupted) => {
             terminate_process_group(&mut child).await;
-            return Err("Process timed out".to_string());
+            return Err(interrupted);
         }
     };
 
@@ -977,6 +992,16 @@ async fn shutdown_signal() {
 
 async fn execute_warm_server(config: Config) -> ExitCode {
     info!(port = config.warm_port, mode = ?config.mode, "Starting warm server");
+    let shutdown_budget = match parse_u64(
+        "NANOFAAS_SHUTDOWN_TIMEOUT",
+        &env::var("NANOFAAS_SHUTDOWN_TIMEOUT").unwrap_or_else(|_| "5000".to_string()),
+    ) {
+        Ok(milliseconds) => Duration::from_millis(milliseconds),
+        Err(e) => {
+            error!(error = %e, "Invalid configuration");
+            return ExitCode::from(1);
+        }
+    };
 
     // If warm mode is HTTP, spawn the internal runtime once and keep it alive.
     let mut child = if config.mode == ExecutionMode::Http {
@@ -1076,6 +1101,11 @@ async fn execute_warm_server(config: Config) -> ExitCode {
             }
             _ = shutdown_signal() => {
                 let _ = shutdown_tx.take().unwrap().send(());
+                let budget = Instant::now() + shutdown_budget;
+                tokio::spawn(async move {
+                    sleep_until(budget).await;
+                    STOPPED.send_replace(true);
+                });
                 if let Err(e) = (&mut server).await {
                     error!(error = %e, "Server error during shutdown");
                     ExitCode::from(1)
