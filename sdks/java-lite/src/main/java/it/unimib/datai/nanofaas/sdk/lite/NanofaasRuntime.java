@@ -95,7 +95,8 @@ public final class NanofaasRuntime {
     }
 
     /**
-     * Stops the server (for testing).
+     * Refuses new calls, answers those in flight within the shutdown timeout, then stops.
+     * A handler still running at the deadline is cancelled and its connection closed.
      */
     public void stop() {
         boolean cleanupOwner;
@@ -109,11 +110,12 @@ public final class NanofaasRuntime {
             awaitStopped();
             return;
         }
-        boolean interruptedOnEntry = Thread.currentThread().isInterrupted();
+        // Cleared for the drain, which would otherwise end at once, and restored below.
+        boolean interruptedOnEntry = Thread.interrupted();
         long deadline = System.nanoTime() + shutdownTimeout.toNanos();
         try {
             invokeHandler.beginStop();
-            server.stop(0);
+            drainServer(deadline);
             if (!invokeHandler.shutdown(remaining(deadline))) {
                 log.warn("Shutdown deadline reached with physical work still active for function '{}'",
                         functionName);
@@ -127,6 +129,21 @@ public final class NanofaasRuntime {
             if (interruptedOnEntry) {
                 Thread.currentThread().interrupt();
             }
+        }
+    }
+
+    private void drainServer(long deadlineNanos) {
+        // HttpServer.stop closes the listener at once and returns with the last answer, but
+        // counts whole seconds: a second stop(0) enforces the exact deadline.
+        int seconds = (int) Math.min(Integer.MAX_VALUE, shutdownTimeout.toSeconds() + 1);
+        Thread drain = Thread.ofVirtual().start(() -> server.stop(seconds));
+        try {
+            drain.join(remaining(deadlineNanos));
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+        }
+        if (drain.isAlive()) {
+            server.stop(0);
         }
     }
 
